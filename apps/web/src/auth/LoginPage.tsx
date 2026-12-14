@@ -44,7 +44,7 @@ export function LoginPage() {
           <img src="/icon.svg" alt="" className="size-10" />
           <div>
             <h1 className="text-xl font-semibold">{t('login.title')}</h1>
-            <p className="text-sm text-muted-foreground">ERP</p>
+            <p className="text-sm text-muted-foreground">Hisabi</p>
           </div>
         </div>
         <p className="mb-4 rounded-md bg-warning/15 p-3 text-xs">{t('login.devNotice')}</p>

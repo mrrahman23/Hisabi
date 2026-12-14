@@ -1,6 +1,6 @@
 # @erp/web
 
-The ERP web client: a React 19 single-page app that works on phones and desktops and installs as a PWA. It talks to `apps/api` only through `/v1/*` (and `/dev/token` in development).
+The Hisabi web client: a React 19 single-page app that works on phones and desktops and installs as a PWA. It talks to `apps/api` only through `/v1/*` (and `/dev/token` in development).
 
 ## Run
 

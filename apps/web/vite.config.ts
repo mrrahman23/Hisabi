@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'ERP',
-        short_name: 'ERP',
+        name: 'Hisabi',
+        short_name: 'Hisabi',
         description: 'Accounting, inventory and business management',
         theme_color: '#0f766e',
         background_color: '#ffffff',

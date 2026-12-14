@@ -45,7 +45,7 @@ export function Sidebar({ sections, collapsed, onToggle }: { sections: NavSectio
     <aside data-tour="nav" className={cn('sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card md:flex', collapsed ? 'w-16' : 'w-60')}>
       <div className={cn('flex h-14 items-center gap-2 border-b px-4', collapsed && 'justify-center px-0')}>
         <img src="/icon.svg" alt="" className="size-7" />
-        {!collapsed && <span className="font-semibold tracking-tight">ERP</span>}
+        {!collapsed && <span className="font-semibold tracking-tight">Hisabi</span>}
       </div>
       <div className="flex-1 overflow-y-auto">
         <NavList sections={sections} collapsed={collapsed} />

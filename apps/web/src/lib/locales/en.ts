@@ -1,5 +1,5 @@
 export const en = {
-  'app.name': 'ERP',
+  'app.name': 'Hisabi',
   'nav.dashboard': 'Dashboard',
   'nav.approvals': 'Approvals',
   'nav.administration': 'Administration',

@@ -1,6 +1,6 @@
-# Ledgerly
+# Hisabi
 
-A modular-monolith ERP backend in TypeScript (NestJS 12, PostgreSQL 17), built so any module can later be split out into its own service.
+Hisabi is a modular ERP for accounting, inventory and business management. This repo holds a modular-monolith backend in TypeScript (NestJS 12, PostgreSQL 17), built so any module can later be split out into its own service.
 
 Built so far:
 

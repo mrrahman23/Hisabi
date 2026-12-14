@@ -5,7 +5,7 @@ import { type TourStep, useTour } from './TourProvider';
 /** The first-visit tour of the app itself. Steps for parts not on screen (sidebar on phones…) are skipped. */
 export const WELCOME_STEPS: TourStep[] = [
   {
-    title: 'Welcome to your ERP',
+    title: 'Welcome to Hisabi',
     body: 'A 30-second look around before you start. Skip it now if you like; you can replay it from your account menu.',
   },
   {
