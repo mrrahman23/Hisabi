@@ -1,4 +1,4 @@
-import { Compass, Languages, LogOut, Moon, Search, Sun } from 'lucide-react';
+import { BookOpen, Compass, Languages, LogOut, Moon, Search, Sun } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { useSession } from '@/auth/session';
 import { useWelcomeTour } from '@/components/tour';
@@ -46,6 +46,7 @@ export function TopBar({ onOpenCommand }: { onOpenCommand: () => void }) {
             <Languages /> {t('common.language')}: {locale === 'en' ? 'English → বাংলা' : 'বাংলা → English'}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={tour.start}><Compass /> Take the tour</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => window.open('/user-guide/', '_blank', 'noopener')}><BookOpen /> User guide</DropdownMenuItem>
           <DropdownMenuItem onSelect={signOut}><LogOut /> {t('common.signOut')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
