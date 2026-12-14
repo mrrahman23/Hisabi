@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Components use only these, so themes are a token swap. */
+:root {
+  --background: oklch(0.99 0.003 180);
+  --foreground: oklch(0.21 0.02 250);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --muted: oklch(0.96 0.006 220);
+  --muted-foreground: oklch(0.5 0.02 250);
+  --border: oklch(0.91 0.008 230);
+  --input: oklch(0.88 0.01 230);
+  --primary: oklch(0.51 0.1 185);           /* teal */
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.01 200);
+  --secondary-foreground: var(--foreground);
+  --accent: oklch(0.95 0.02 185);
+  --accent-foreground: oklch(0.3 0.06 185);
+  --destructive: oklch(0.56 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.6 0.14 150);
+  --warning: oklch(0.75 0.15 75);
+  --ring: oklch(0.6 0.1 185);
+  --radius: 0.6rem;
+}
+
+/* chart series (validated categorical slots 1-2; dark steps re-validated on the dark surface) */
+:root { --series-1: #257de0; --series-2: #f47230; }
+.dark { --series-1: #338ced; --series-2: #e76624; }
+
+.dark {
+  --background: oklch(0.17 0.01 250);
+  --foreground: oklch(0.95 0.005 250);
+  --card: oklch(0.21 0.012 250);
+  --card-foreground: var(--foreground);
+  --muted: oklch(0.25 0.012 250);
+  --muted-foreground: oklch(0.7 0.015 250);
+  --border: oklch(0.3 0.012 250);
+  --input: oklch(0.35 0.012 250);
+  --primary: oklch(0.68 0.11 185);
+  --primary-foreground: oklch(0.15 0.02 200);
+  --secondary: oklch(0.27 0.012 250);
+  --secondary-foreground: var(--foreground);
+  --accent: oklch(0.3 0.04 185);
+  --accent-foreground: oklch(0.92 0.03 185);
+  --destructive: oklch(0.63 0.19 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.7 0.14 150);
+  --warning: oklch(0.8 0.14 75);
+  --ring: oklch(0.68 0.11 185);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 0;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+}
+
+/* iOS safe area for the bottom navigation */
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* printing: only the page content (vouchers, reports), never toasts */
+@media print {
+  [data-sonner-toaster] { display: none !important; }
+  body { background: white; }
+}

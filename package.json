@@ -1,0 +1,40 @@
+{
+  "name": "erp-platform",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "build:watch": "tsc -b -w",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "nx show projects > /dev/null && eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "tsc -b --clean",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed.mjs",
+    "dev:token": "node --env-file-if-exists=.env scripts/dev-token.mjs",
+    "start": "node --env-file-if-exists=.env apps/api/dist/main.js",
+    "dev": "tsc -b && node --env-file-if-exists=.env --watch apps/api/dist/main.js",
+    "smoke": "node --env-file-if-exists=.env scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nx/eslint-plugin": "^24.1.1",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "jose": "^6.3.1",
+    "nx": "^24.1.1",
+    "pg": "^8.23.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "uuid": "^14.0.3",
+    "vitest": "^5.1.2"
+  }
+}
