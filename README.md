@@ -8,6 +8,8 @@ Built so far:
 - **IAM**: users, roles, permissions, data scopes, access policies, approval workflows and a tamper-evident audit log.
 - **Accounting**: books, chart of accounts, fiscal periods, double-entry journals, posting rules for integrations, and a dynamic report engine.
 
+**User guide:** [docs/user-guide/index.html](docs/user-guide/index.html) walks through setting up books, entering vouchers and journals, reports and closing a month, with screenshots. Open it in a browser; it is a single self-contained page.
+
 ## Quick start
 
 Requires Node 22.12+ and Docker. pnpm can be run through `npx -y pnpm@12.29.0` if it isn't installed.
