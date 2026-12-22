@@ -1,55 +1,87 @@
 @import "tailwindcss";
+@import "./assets/fonts/fonts.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens. Components use only these, so themes are a token swap. */
+/* Design tokens. Components use only these, so themes are a token swap.
+   Look: warm sage canvas, soft near-white surfaces, burnt-sienna accent, pill controls. */
 :root {
-  --background: oklch(0.99 0.003 180);
-  --foreground: oklch(0.21 0.02 250);
-  --card: oklch(1 0 0);
+  --background: #eef0ec;
+  --glow-a: color-mix(in srgb, var(--primary) 10%, #f8faf7); /* top-left wash, a hint of the accent */
+  --glow-b: #f1ead6;                         /* top-right wash, warm sand */
+  --foreground: #18201b;
+  --card: #fcfdfc;
   --card-foreground: var(--foreground);
-  --muted: oklch(0.96 0.006 220);
-  --muted-foreground: oklch(0.5 0.02 250);
-  --border: oklch(0.91 0.008 230);
-  --input: oklch(0.88 0.01 230);
-  --primary: oklch(0.51 0.1 185);           /* teal */
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.01 200);
+  --raised: #ffffff;
+  --muted: #f1f3f0;
+  --muted-foreground: #56615a;
+  --border: #14241c17;
+  --input: #14241c2b;
+  --primary: #a8481c;                        /* burnt sienna */
+  --primary-foreground: #fff7f2;
+  --secondary: #f1f3f0;
   --secondary-foreground: var(--foreground);
-  --accent: oklch(0.95 0.02 185);
-  --accent-foreground: oklch(0.3 0.06 185);
-  --destructive: oklch(0.56 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.6 0.14 150);
-  --warning: oklch(0.75 0.15 75);
-  --ring: oklch(0.6 0.1 185);
-  --radius: 0.6rem;
+  --accent: color-mix(in srgb, var(--primary) 13%, var(--card));
+  --accent-foreground: color-mix(in srgb, var(--primary) 78%, #000);
+  --destructive: #bf3a2d;
+  --destructive-foreground: #ffffff;
+  --success: #23804d;
+  --warning: #c88a12;
+  --ring: var(--primary);
+  --radius: 0.875rem;
+  --elev-card: 0 1px 2px #14241c0a, 0 14px 34px -22px #14241c47;
+  --elev-pop: 0 26px 60px -20px #14241c57, 0 2px 6px #14241c14;
+  color-scheme: light;
 }
+
+/* Accent presets (Appearance → colour). Only the accent moves; everything tinted derives from --primary.
+   Sienna is the default above; data-accent on <html> is set before first paint from localStorage. */
+:root[data-accent="pine"]     { --primary: #1d6b4a; --primary-foreground: #f2fbf6; }
+:root[data-accent="cobalt"]   { --primary: #2f4fc0; --primary-foreground: #f6f8ff; }
+:root[data-accent="ocean"]    { --primary: #17657d; --primary-foreground: #f1fafd; }
+:root[data-accent="plum"]     { --primary: #7b2d6b; --primary-foreground: #fdf2fa; }
+:root[data-accent="graphite"] { --primary: #30323a; --primary-foreground: #f7f7f9; }
+.dark[data-accent="pine"]     { --primary: #74d3a2; --primary-foreground: #03210f; }
+.dark[data-accent="cobalt"]   { --primary: #a2b5ff; --primary-foreground: #0b1640; }
+.dark[data-accent="ocean"]    { --primary: #86cfe3; --primary-foreground: #03202a; }
+.dark[data-accent="plum"]     { --primary: #eaa6da; --primary-foreground: #2a0722; }
+.dark[data-accent="graphite"] { --primary: #e2e3e8; --primary-foreground: #141418; }
+
+/* ordinal ramp for ordered buckets (ageing: not due → over 90 days); one hue, validated --ordinal on each card surface.
+   Dark runs the other way: the bucket that matters most is the one that stands out from the surface. */
+:root { --seq-1: #84b9f3; --seq-2: #519ced; --seq-3: #257de0; --seq-4: #1b64be; --seq-5: #0f4a96; }
+.dark { --seq-1: #1757ac; --seq-2: #2370cd; --seq-3: #338ced; --seq-4: #6aabf1; --seq-5: #9dc8f7; }
 
 /* chart series (validated categorical slots 1-2; dark steps re-validated on the dark surface) */
 :root { --series-1: #257de0; --series-2: #f47230; }
 .dark { --series-1: #338ced; --series-2: #e76624; }
 
 .dark {
-  --background: oklch(0.17 0.01 250);
-  --foreground: oklch(0.95 0.005 250);
-  --card: oklch(0.21 0.012 250);
+  --background: #0f1412;
+  --glow-a: color-mix(in srgb, var(--primary) 7%, transparent);
+  --glow-b: #f2c0560a;
+  --foreground: #ecf2ee;
+  --card: #171d1a;
   --card-foreground: var(--foreground);
-  --muted: oklch(0.25 0.012 250);
-  --muted-foreground: oklch(0.7 0.015 250);
-  --border: oklch(0.3 0.012 250);
-  --input: oklch(0.35 0.012 250);
-  --primary: oklch(0.68 0.11 185);
-  --primary-foreground: oklch(0.15 0.02 200);
-  --secondary: oklch(0.27 0.012 250);
+  --raised: #242c28;
+  --muted: #1f2622;
+  --muted-foreground: #a8b4ad;
+  --border: #ffffff14;
+  --input: #ffffff29;
+  --primary: #ffa77a;
+  --primary-foreground: #2b0f03;
+  --secondary: #1f2622;
   --secondary-foreground: var(--foreground);
-  --accent: oklch(0.3 0.04 185);
-  --accent-foreground: oklch(0.92 0.03 185);
-  --destructive: oklch(0.63 0.19 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.7 0.14 150);
-  --warning: oklch(0.8 0.14 75);
-  --ring: oklch(0.68 0.11 185);
+  --accent: color-mix(in srgb, var(--primary) 15%, transparent);
+  --accent-foreground: color-mix(in srgb, var(--primary) 70%, #fff);
+  --destructive: #f58c7f;
+  --destructive-foreground: #2b0905;
+  --success: #6fd38e;
+  --warning: #f2c056;
+  --ring: var(--primary);
+  --elev-card: 0 1px 0 #ffffff09 inset, 0 18px 40px -26px #000000d9;
+  --elev-pop: 0 26px 60px -18px #000000c7, 0 0 0 1px #ffffff14;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -57,6 +89,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-raised: var(--raised);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -78,21 +111,73 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-card: 22px;
+  --shadow-card: var(--elev-card);
+  --shadow-pop: var(--elev-pop);
+  --font-sans: "Urbanist", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 @layer base {
   * { border-color: var(--color-border); }
   html, body, #root { height: 100%; }
   body {
-    background: var(--color-background);
+    background:
+      radial-gradient(70vmax 50vmax at 0% -10%, var(--glow-a), transparent 70%),
+      radial-gradient(60vmax 45vmax at 100% 0%, var(--glow-b), transparent 70%),
+      var(--color-background);
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-weight: 500;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "tnum" 0;
   }
   .tabular { font-variant-numeric: tabular-nums; }
   :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+}
+
+/* ---------- motion ---------- */
+/* Theme change: the new page is revealed by a growing circle (motion.ts animates the clip-path), so the
+   default cross-fade is switched off. Sidebar collapse: rail and page slide as two pieces, not one stretched snapshot. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root.vt-side::view-transition-old(root), :root.vt-side::view-transition-new(root) { animation: revert; }
+:root.vt-side [data-vt="rail"] { view-transition-name: rail; }
+:root.vt-side [data-vt="main"] { view-transition-name: main; }
+::view-transition-group(rail), ::view-transition-group(main) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+/* no cross-fade (it doubles every card for a moment): only the new layout shows, pinned top-left,
+   and the sliding group edge reveals or tucks it away */
+::view-transition-old(rail), ::view-transition-old(main) { display: none; }
+::view-transition-image-pair(rail), ::view-transition-image-pair(main) { overflow: clip; }
+::view-transition-new(rail), ::view-transition-new(main) { animation: none; height: 100%; width: auto; object-fit: none; object-position: left top; }
+
+/* a quarter turn as the chosen theme icon settles */
+@keyframes icon-settle { from { transform: rotate(-90deg) scale(0.7); opacity: 0.4; } }
+.icon-settle { animation: icon-settle 0.6s cubic-bezier(.2, .8, .2, 1); }
+
+/* page titles: each word slides up from behind its own mask */
+.word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.word-in { display: inline-block; animation: word-up 0.8s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes word-up { from { transform: translateY(110%); } }
+
+/* charts draw themselves in when they first appear */
+@keyframes grow-up { from { transform: scaleY(0); } }
+.anim-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: grow-up 0.75s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 50ms + 120ms); }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.anim-line { stroke-dasharray: 1; animation: draw 1.1s cubic-bezier(.65, 0, .35, 1) both 0.15s; }
+@keyframes fade-in { from { opacity: 0; } }
+.anim-fade { animation: fade-in 0.7s ease both 0.55s; }
+@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
+.anim-pop { transform-box: fill-box; transform-origin: center; animation: pop 0.45s cubic-bezier(.2, .8, .2, 1) both 1.15s; }
+@keyframes grow-w { from { width: 0; } }
+@keyframes tick-in { from { opacity: 0; } }
+.anim-tick { animation: tick-in 0.3s ease both; animation-delay: calc(var(--i, 0) * 11ms + 200ms); }
+.anim-width { animation: grow-w 0.9s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 60ms + 150ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .word-in, .anim-bar, .anim-tick, .anim-line, .anim-fade, .anim-pop, .anim-width { animation: none; }
+  .icon-settle { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 /* iOS safe area for the bottom navigation */

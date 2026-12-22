@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import {
   ACCOUNT_KIND_LABELS,
   ACCOUNT_KINDS,
@@ -24,6 +25,11 @@ const NEGATIVE: { value: BookSettings['negativeCash']; label: string; hint: stri
   { value: 'allow', label: 'Allow', hint: 'No message.' },
   { value: 'warn', label: 'Warn', hint: 'Show a warning; saving still works.' },
   { value: 'block', label: 'Block', hint: 'Refuse to post. Enforced by the server.' },
+];
+
+const NUMBERING: { value: BookSettings['numbering']; label: string; hint: string }[] = [
+  { value: 'book', label: 'One series', hint: 'CP-2026-000001: one sequence for the whole company.' },
+  { value: 'branch', label: 'Per branch', hint: 'CP-CTG-2026-000001: each branch numbers its own vouchers, with its code. Applies to entries posted from now on.' },
 ];
 
 const TYPE_HELP: Partial<Record<JournalType, string>> = {
@@ -72,6 +78,27 @@ function Settings({ book }: { book: Book }) {
 
       <div className="grid grid-cols-1 gap-4 pb-20 md:pb-0">
         <Card>
+          <CardHeader
+            title="Stock in the books"
+            description="Every stock document is booked as it is posted. Choose which accounts each account group of items uses, and see what could not be booked."
+            actions={<>
+              <Button variant="outline" size="sm" asChild><Link to="/accounting/unposted">Unposted</Link></Button>
+              <Button size="sm" asChild><Link to="/accounting/settings/item-accounts">Item accounts</Link></Button>
+            </>}
+          />
+        </Card>
+        <Card>
+          <CardHeader
+            title="Customers, suppliers & VAT"
+            description="The control account each customer and supplier group posts to, and the VAT codes with their accounts."
+            actions={<>
+              <Button variant="outline" size="sm" asChild><Link to="/accounting/settings/vat">VAT codes</Link></Button>
+              <Button variant="outline" size="sm" asChild><Link to="/accounting/settings/withholding">VDS &amp; TDS</Link></Button>
+              <Button size="sm" asChild><Link to="/accounting/settings/party-accounts">Control accounts</Link></Button>
+            </>}
+          />
+        </Card>
+        <Card>
           <CardHeader title="Entry screens" />
           <CardBody className="grid gap-5 md:grid-cols-2">
             <label className="flex items-start justify-between gap-4">
@@ -99,6 +126,20 @@ function Settings({ book }: { book: Book }) {
               </div>
               <p className="mt-1.5 text-sm text-muted-foreground">{NEGATIVE.find((o) => o.value === s.negativeCash)?.hint}</p>
             </div>
+            {book.branches.length > 1 && (
+              <div>
+                <span className="block text-sm font-medium">Voucher numbers</span>
+                <div className="mt-2 inline-flex rounded-md border p-0.5" role="radiogroup" aria-label="Voucher numbers">
+                  {NUMBERING.map((o) => (
+                    <button key={o.value} role="radio" aria-checked={s.numbering === o.value} disabled={!canManage} onClick={() => setS({ ...s, numbering: o.value })}
+                      className={cn('rounded px-4 py-1.5 text-sm', s.numbering === o.value ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-sm text-muted-foreground">{NUMBERING.find((o) => o.value === s.numbering)?.hint}</p>
+              </div>
+            )}
           </CardBody>
         </Card>
 

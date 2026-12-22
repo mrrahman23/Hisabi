@@ -1,14 +1,27 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import { z } from 'zod';
 import { type AppAbility, canUse } from '@erp/authz';
-import { Auth, CurrentAbility, RequirePermission } from '@erp/authz/nest';
+import { Auth, Authenticated, CurrentAbility, RequirePermission } from '@erp/authz/nest';
 import { type RequestContext, ZodPipe } from '@erp/platform';
 import {
   AccountingEventInput,
   BookQuery,
+  BranchQuery,
   CreateAccountInput,
   CreateCostCenterInput,
   CreatePostingRuleInput,
+  DismissUnpostedInput,
+  SaveItemAccountsInput,
+  SavePartyAccountsInput,
+  SaveTaxAccountsInput,
+  SaveWithholdingAccountsInput,
+  UpdateWithholdingCodeInput,
+  WithholdingCodeInput,
+  PartyBalancesQuery,
+  PartyStatementQuery,
+  TaxCodeInput,
+  UpdateTaxCodeInput,
+  UnpostedListQuery,
   GenerateYearInput,
   IsoDate,
   JournalInput,
@@ -30,7 +43,11 @@ import {
 import { AccountsService } from '../accounts.service.js';
 import { BooksService } from '../books.service.js';
 import { EventsService } from '../events.service.js';
+import { InventoryPostingService } from '../inventory-posting.service.js';
 import { JournalsService } from '../journals.service.js';
+import { PartyLedgerService } from '../party-ledger.service.js';
+import { TaxService } from '../tax.service.js';
+import { WithholdingService } from '../withholding.service.js';
 import { PeriodsService } from '../periods.service.js';
 import { receiptsPaymentsToCsv, reportToCsv, ReportsService } from '../reports.service.js';
 import { VouchersService } from '../vouchers.service.js';
@@ -44,8 +61,8 @@ export class SetupController {
 
   @Get('books')
   @RequirePermission('accounting.book:read')
-  list(@Auth() ctx: RequestContext) {
-    return this.books.list(ctx);
+  list(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility) {
+    return this.books.list(ctx, ability);
   }
 
   @Post('setup')
@@ -68,7 +85,7 @@ export class SetupController {
   }
 }
 
-const AccountListQuery = BookQuery.extend({
+const AccountListQuery = BranchQuery.extend({
   includeInactive: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   balancesAsOf: IsoDate.optional(),
 });
@@ -79,8 +96,8 @@ export class AccountsController {
 
   @Get()
   @RequirePermission('accounting.account:read')
-  list(@Auth() ctx: RequestContext, @Query(new ZodPipe(AccountListQuery)) q: z.infer<typeof AccountListQuery>) {
-    return this.accounts.list(ctx, q);
+  list(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(AccountListQuery)) q: z.infer<typeof AccountListQuery>) {
+    return this.accounts.list(ctx, ability, q);
   }
 
   @Get(':id')
@@ -171,14 +188,14 @@ export class JournalsController {
 
   @Get()
   @RequirePermission('accounting.journal:read')
-  list(@Auth() ctx: RequestContext, @Query(new ZodPipe(JournalListQuery)) q: JournalListQuery) {
-    return this.journals.list(ctx, q);
+  list(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(JournalListQuery)) q: JournalListQuery) {
+    return this.journals.list(ctx, ability, q);
   }
 
   @Get(':id')
   @RequirePermission('accounting.journal:read')
-  get(@Auth() ctx: RequestContext, @Param('id', id) journalId: string) {
-    return this.journals.get(ctx, journalId);
+  get(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Param('id', id) journalId: string) {
+    return this.journals.get(ctx, journalId, ability);
   }
 
   @Post()
@@ -190,8 +207,8 @@ export class JournalsController {
 
   @Patch(':id')
   @RequirePermission('accounting.journal:create')
-  update(@Auth() ctx: RequestContext, @Param('id', id) journalId: string, @Body(new ZodPipe(UpdateJournalInput)) body: z.infer<typeof UpdateJournalInput>) {
-    return this.journals.update(ctx, journalId, body);
+  update(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Param('id', id) journalId: string, @Body(new ZodPipe(UpdateJournalInput)) body: z.infer<typeof UpdateJournalInput>) {
+    return this.journals.update(ctx, ability, journalId, body);
   }
 
   @Delete(':id')
@@ -259,27 +276,27 @@ export class ReportsController {
 
   @Get('dashboard')
   @RequirePermission('accounting.report:read')
-  dashboard(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
-    return this.reports.dashboard(ctx, q.bookId);
+  dashboard(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(BranchQuery)) q: z.infer<typeof BranchQuery>) {
+    return this.reports.dashboard(ctx, ability, q.bookId, q.branchId);
   }
 
   @Get('trial-balance')
   @RequirePermission('accounting.report:read')
-  trialBalance(@Auth() ctx: RequestContext, @Query(new ZodPipe(TrialBalanceQuery)) q: z.infer<typeof TrialBalanceQuery>) {
-    return this.reports.trialBalance(ctx, q);
+  trialBalance(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(TrialBalanceQuery)) q: z.infer<typeof TrialBalanceQuery>) {
+    return this.reports.trialBalance(ctx, ability, q);
   }
 
   @Get('ledger')
   @RequirePermission('accounting.report:read')
-  ledger(@Auth() ctx: RequestContext, @Query(new ZodPipe(LedgerQuery)) q: z.infer<typeof LedgerQuery>) {
-    return this.reports.ledger(ctx, q);
+  ledger(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(LedgerQuery)) q: z.infer<typeof LedgerQuery>) {
+    return this.reports.ledger(ctx, ability, q);
   }
 
   /** Receipt & Payment statement (cash and bank in and out, by the other side of each entry). */
   @Get('receipts-payments')
   @RequirePermission('accounting.report:read')
-  async receiptsPayments(@Auth() ctx: RequestContext, @Query(new ZodPipe(ReceiptsPaymentsQuery)) q: ReceiptsPaymentsQuery, @Res({ passthrough: true }) res: HeaderWriter) {
-    const result = await this.reports.receiptsPayments(ctx, q);
+  async receiptsPayments(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(ReceiptsPaymentsQuery)) q: ReceiptsPaymentsQuery, @Res({ passthrough: true }) res: HeaderWriter) {
+    const result = await this.reports.receiptsPayments(ctx, ability, q);
     if (q.format !== 'csv') return result;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="receipts-payments-${q.view}-${q.from}-${q.to}.csv"`);
@@ -290,19 +307,20 @@ export class ReportsController {
   @Post('run')
   @HttpCode(200)
   @RequirePermission('accounting.report:read')
-  runAdHoc(@Auth() ctx: RequestContext, @Body(new ZodPipe(RunAdHocReportInput)) body: z.infer<typeof RunAdHocReportInput>) {
-    return this.reports.run(ctx, body.definition, body);
+  runAdHoc(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Body(new ZodPipe(RunAdHocReportInput)) body: z.infer<typeof RunAdHocReportInput>) {
+    return this.reports.run(ctx, ability, body.definition, body);
   }
 
   @Get(':code/run')
   @RequirePermission('accounting.report:read')
   async run(
     @Auth() ctx: RequestContext,
+    @CurrentAbility() ability: AppAbility,
     @Param('code') code: string,
     @Query(new ZodPipe(RunReportParams)) q: z.infer<typeof RunReportParams>,
     @Res({ passthrough: true }) res: HeaderWriter,
   ) {
-    const result = await this.reports.runByCode(ctx, code, q);
+    const result = await this.reports.runByCode(ctx, ability, code, q);
     if (q.format !== 'csv') return result;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${code}-${result.asOf}.csv"`);
@@ -335,7 +353,182 @@ export class VouchersController {
   }
 }
 
+/** Stock documents booked from Inventory: which accounts each item account group uses, and what could not be booked. */
+@Controller('v1/accounting')
+export class InventoryPostingController {
+  constructor(private readonly posting: InventoryPostingService) {}
+
+  @Get('item-accounts')
+  @RequirePermission('accounting.book:read')
+  itemAccounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.posting.itemAccounts(ctx, q.bookId);
+  }
+
+  @Put('item-accounts')
+  @RequirePermission('accounting.book:manage')
+  saveItemAccounts(@Auth() ctx: RequestContext, @Body(new ZodPipe(SaveItemAccountsInput)) body: SaveItemAccountsInput) {
+    return this.posting.saveItemAccounts(ctx, body);
+  }
+
+  @Post('item-accounts/fill-defaults')
+  @HttpCode(200)
+  @RequirePermission('accounting.book:manage')
+  fillDefaults(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.posting.fillDefaults(ctx, q.bookId);
+  }
+
+  @Get('unposted')
+  @RequirePermission('accounting.journal:read')
+  unposted(@Auth() ctx: RequestContext, @Query(new ZodPipe(UnpostedListQuery)) q: UnpostedListQuery) {
+    return this.posting.listUnposted(ctx, q);
+  }
+
+  @Post('unposted/retry')
+  @HttpCode(200)
+  @RequirePermission('accounting.journal:post')
+  retryAll(@Auth() ctx: RequestContext) {
+    return this.posting.retryAll(ctx);
+  }
+
+  @Post('unposted/:id/retry')
+  @HttpCode(200)
+  @RequirePermission('accounting.journal:post')
+  retry(@Auth() ctx: RequestContext, @Param('id', id) rowId: string) {
+    return this.posting.retry(ctx, rowId);
+  }
+
+  @Post('unposted/:id/dismiss')
+  @HttpCode(200)
+  @RequirePermission('accounting.journal:post')
+  dismiss(@Auth() ctx: RequestContext, @Param('id', id) rowId: string, @Body(new ZodPipe(DismissUnpostedInput)) body: DismissUnpostedInput) {
+    return this.posting.dismiss(ctx, rowId, body);
+  }
+}
+
+/** Customers and suppliers in the books: control accounts, balances with ageing, statements. */
+@Controller('v1/accounting')
+export class PartyLedgerController {
+  constructor(private readonly ledger: PartyLedgerService) {}
+
+  @Get('party-accounts')
+  @RequirePermission('accounting.book:read')
+  partyAccounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.ledger.partyAccounts(ctx, q.bookId);
+  }
+
+  @Put('party-accounts')
+  @RequirePermission('accounting.book:manage')
+  savePartyAccounts(@Auth() ctx: RequestContext, @Body(new ZodPipe(SavePartyAccountsInput)) body: SavePartyAccountsInput) {
+    return this.ledger.savePartyAccounts(ctx, body);
+  }
+
+  @Post('party-accounts/fill-defaults')
+  @HttpCode(200)
+  @RequirePermission('accounting.book:manage')
+  fillPartyAccounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.ledger.fillPartyAccounts(ctx, q.bookId);
+  }
+
+  /** Receivables or payables by party, aged. */
+  @Get('party-balances')
+  @RequirePermission('accounting.report:read')
+  balances(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Query(new ZodPipe(PartyBalancesQuery)) q: PartyBalancesQuery) {
+    return this.ledger.balances(ctx, ability, q);
+  }
+
+  @Get('parties/:id/statement')
+  @RequirePermission('accounting.report:read')
+  statement(@Auth() ctx: RequestContext, @CurrentAbility() ability: AppAbility, @Param('id', id) partyId: string, @Query(new ZodPipe(PartyStatementQuery)) q: PartyStatementQuery) {
+    return this.ledger.statement(ctx, ability, partyId, q);
+  }
+}
+
+/** VAT codes and where each posts in every book. */
+@Controller('v1/accounting/tax-codes')
+export class TaxController {
+  constructor(private readonly tax: TaxService) {}
+
+  /** Anyone signed in may read the codes: items, categories and parties pick from them. */
+  @Get()
+  @Authenticated()
+  list(@Auth() ctx: RequestContext) {
+    return this.tax.list(ctx);
+  }
+
+  @Post()
+  @RequirePermission('accounting.book:manage')
+  create(@Auth() ctx: RequestContext, @Body(new ZodPipe(TaxCodeInput)) body: TaxCodeInput) {
+    return this.tax.create(ctx, body);
+  }
+
+  @Get('accounts')
+  @RequirePermission('accounting.book:read')
+  accounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.tax.accounts(ctx, q.bookId);
+  }
+
+  @Put('accounts')
+  @RequirePermission('accounting.book:manage')
+  saveAccounts(@Auth() ctx: RequestContext, @Body(new ZodPipe(SaveTaxAccountsInput)) body: SaveTaxAccountsInput) {
+    return this.tax.saveAccounts(ctx, body);
+  }
+
+  @Post('accounts/fill-defaults')
+  @HttpCode(200)
+  @RequirePermission('accounting.book:manage')
+  fillAccounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.tax.fillAccounts(ctx, q.bookId);
+  }
+
+  @Patch(':id')
+  @RequirePermission('accounting.book:manage')
+  update(@Auth() ctx: RequestContext, @Param('id', id) taxId: string, @Body(new ZodPipe(UpdateTaxCodeInput)) body: UpdateTaxCodeInput) {
+    return this.tax.update(ctx, taxId, body);
+  }
+}
+
+/** VAT and income tax withheld at source from supplier bills, and where each is owed in every book. */
+@Controller('v1/accounting/withholding-codes')
+export class WithholdingController {
+  constructor(private readonly withholding: WithholdingService) {}
+
+  /** Anyone signed in may read the codes: suppliers and bills pick from them. */
+  @Get()
+  @Authenticated()
+  list(@Auth() ctx: RequestContext) {
+    return this.withholding.list(ctx);
+  }
+
+  @Post()
+  @RequirePermission('accounting.book:manage')
+  create(@Auth() ctx: RequestContext, @Body(new ZodPipe(WithholdingCodeInput)) body: WithholdingCodeInput) {
+    return this.withholding.create(ctx, body);
+  }
+
+  @Get('accounts')
+  @RequirePermission('accounting.book:read')
+  accounts(@Auth() ctx: RequestContext, @Query(new ZodPipe(BookQuery)) q: z.infer<typeof BookQuery>) {
+    return this.withholding.accounts(ctx, q.bookId);
+  }
+
+  @Put('accounts')
+  @RequirePermission('accounting.book:manage')
+  saveAccounts(@Auth() ctx: RequestContext, @Body(new ZodPipe(SaveWithholdingAccountsInput)) body: SaveWithholdingAccountsInput) {
+    return this.withholding.saveAccounts(ctx, body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('accounting.book:manage')
+  update(@Auth() ctx: RequestContext, @Param('id', id) codeId: string, @Body(new ZodPipe(UpdateWithholdingCodeInput)) body: UpdateWithholdingCodeInput) {
+    return this.withholding.update(ctx, codeId, body);
+  }
+}
+
 export const ACCOUNTING_CONTROLLERS = [
+  PartyLedgerController,
+  TaxController,
+  WithholdingController,
+  InventoryPostingController,
   VouchersController,
   SetupController,
   AccountsController,

@@ -1,9 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
+import type { AppAbility } from '@erp/authz';
 import { DATABASE, type Db, newId, type RequestContext, type Tx } from '@erp/platform';
 import { type AccountSelector, DEBIT_NORMAL, type ReceiptsPaymentsQuery, type ReceiptsPaymentsResult, ReportDefinition, type ReportResult, type RpGroup, type RpView, rpContinuous, rpSplitTable, type SaveReportInput } from '@erp/accounting-contracts';
 import { type Book, BooksService } from './books.service.js';
+import { BranchesService } from './branches.service.js';
 import { accounts, costCenters, reportDefinitions } from './db/schema.js';
 import { ExprError } from './engine/expr.js';
 import { fiscalYearRange, fiscalYearStart, localToday, monthsBetween, resolvePeriod } from './engine/periods.js';
@@ -12,9 +14,12 @@ import { allocateCashMovements } from './engine/receipts-payments.js';
 import { SYSTEM_REPORTS } from './engine/system-reports.js';
 
 export interface ReportFilters {
-  branchId?: string | undefined;
+  /** Branches whose lines count; null or missing = the whole book. */
+  branchIds?: string[] | null | undefined;
   costCenterId?: string | undefined;
 }
+/** What a caller may ask for: one branch, or every branch they may see. */
+type BranchParam = { branchId?: string | undefined };
 
 const ZERO = new Decimal(0);
 const f2 = (d: Decimal) => d.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
@@ -24,7 +29,13 @@ export class ReportsService {
   constructor(
     @Inject(DATABASE) private readonly db: Db,
     private readonly books: BooksService,
+    private readonly branches: BranchesService,
   ) {}
+
+  /** The branches a report covers for this user (see BranchesService.scope). */
+  private scope(ctx: RequestContext, ability: AppAbility, book: Book, branchId?: string) {
+    return this.branches.scope(ctx, ability, 'accounting.report:read', book, branchId);
+  }
 
   /* ------------------------------------------------------------ data access */
 
@@ -41,7 +52,7 @@ export class ReportsService {
         from accounting.journal_lines l
         join accounting.journals j on j.id = l.journal_id
        where j.book_id = ${bookId} and j.status in ('posted', 'reversed') and j.date <= ${to}::date
-         and (${f.branchId ?? null}::uuid is null or l.branch_id = ${f.branchId ?? null}::uuid)
+         and ${BranchesService.filter('l', f.branchIds ?? null)}
          and (${f.costCenterId ?? null}::uuid is null or l.cost_center_id = ${f.costCenterId ?? null}::uuid)
        group by l.account_id`);
     return new Map(r.rows.map((x) => [x.account_id, { opening: new Decimal(x.opening), debit: new Decimal(x.debit), credit: new Decimal(x.credit) }]));
@@ -54,10 +65,10 @@ export class ReportsService {
 
   /* ------------------------------------------------------------ dynamic reports */
 
-  run(ctx: RequestContext, def: ReportDefinition, p: { bookId?: string | undefined; asOf?: string | undefined } & ReportFilters): Promise<ReportResult> {
+  run(ctx: RequestContext, ability: AppAbility, def: ReportDefinition, p: { bookId?: string | undefined; asOf?: string | undefined; costCenterId?: string | undefined } & BranchParam): Promise<ReportResult> {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, p.bookId);
-      return this.runInTx(tx, book, def, p);
+      return this.runInTx(tx, book, def, { asOf: p.asOf, costCenterId: p.costCenterId, branchIds: await this.scope(ctx, ability, book, p.branchId) });
     });
   }
 
@@ -126,16 +137,17 @@ export class ReportsService {
   }
 
   /** Run a built-in (by code) or saved report. */
-  runByCode(ctx: RequestContext, code: string, p: { bookId?: string | undefined; asOf?: string | undefined } & ReportFilters) {
+  runByCode(ctx: RequestContext, ability: AppAbility, code: string, p: { bookId?: string | undefined; asOf?: string | undefined; costCenterId?: string | undefined } & BranchParam) {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, p.bookId);
+      const branchIds = await this.scope(ctx, ability, book, p.branchId);
       let def: ReportDefinition | undefined = SYSTEM_REPORTS[code]?.definition;
       if (!def) {
         const [saved] = await tx.select().from(reportDefinitions).where(and(eq(reportDefinitions.bookId, book.id), eq(reportDefinitions.code, code)));
         if (!saved) throw new NotFoundException(`Report "${code}" not found`);
         def = ReportDefinition.parse(saved.definition);
       }
-      return this.runInTx(tx, book, def, p);
+      return this.runInTx(tx, book, def, { asOf: p.asOf, costCenterId: p.costCenterId, branchIds });
     });
   }
 
@@ -170,13 +182,14 @@ export class ReportsService {
   /* ------------------------------------------------------------ fixed reports */
 
   /** Trial balance: opening, period movement and closing for every account, debit/credit columns. */
-  trialBalance(ctx: RequestContext, q: { bookId?: string | undefined; from?: string | undefined; to?: string | undefined; asOf?: string | undefined; hierarchy: boolean } & ReportFilters & SelectorParams) {
+  trialBalance(ctx: RequestContext, ability: AppAbility, q: { bookId?: string | undefined; from?: string | undefined; to?: string | undefined; asOf?: string | undefined; hierarchy: boolean; costCenterId?: string | undefined } & BranchParam & SelectorParams) {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, q.bookId);
+      const branchIds = await this.scope(ctx, ability, book, q.branchId);
       const to = q.to ?? q.asOf ?? localToday(book.timeZone);
       const from = q.from ?? fiscalYearRange(fiscalYearStart(to, book.fiscalYearStartMonth), book.fiscalYearStartMonth).from;
       if (from > to) throw new BadRequestException('"from" must not be after "to"');
-      const bal = await this.balances(tx, book.id, from, to, q);
+      const bal = await this.balances(tx, book.id, from, to, { branchIds, costCenterId: q.costCenterId });
       const accs = await this.accountInfo(tx, book.id);
       // optional selection (drill-down from a report row): only these posting accounts count
       const sel = selectorOf(q);
@@ -228,15 +241,16 @@ export class ReportsService {
   }
 
   /** Account statement with running balance (a group includes all its sub-accounts). */
-  ledger(ctx: RequestContext, q: { bookId?: string | undefined; accountId: string; from?: string | undefined; to?: string | undefined; limit: number } & ReportFilters) {
+  ledger(ctx: RequestContext, ability: AppAbility, q: { bookId?: string | undefined; accountId: string; from?: string | undefined; to?: string | undefined; limit: number; costCenterId?: string | undefined } & BranchParam) {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, q.bookId);
+      const branchIds = await this.scope(ctx, ability, book, q.branchId);
       const [acc] = await tx.select().from(accounts).where(and(eq(accounts.id, q.accountId), eq(accounts.bookId, book.id)));
       if (!acc) throw new NotFoundException('Account not found');
       const to = q.to ?? localToday(book.timeZone);
       const from = q.from ?? fiscalYearRange(fiscalYearStart(to, book.fiscalYearStartMonth), book.fiscalYearStartMonth).from;
       const sign = DEBIT_NORMAL.includes(acc.type) ? 1 : -1;
-      const filt = sql`(${q.branchId ?? null}::uuid is null or l.branch_id = ${q.branchId ?? null}::uuid)
+      const filt = sql`${BranchesService.filter('l', branchIds)}
         and (${q.costCenterId ?? null}::uuid is null or l.cost_center_id = ${q.costCenterId ?? null}::uuid)`;
 
       const [open] = (await tx.execute<{ net: string }>(sql`
@@ -290,9 +304,10 @@ export class ReportsService {
    * Receipt & Payment statement for the chosen cash/bank accounts. Opening and closing balances
    * per money account; receipts and payments by the other side's account, grouped by its parent.
    */
-  receiptsPayments(ctx: RequestContext, q: ReceiptsPaymentsQuery): Promise<ReceiptsPaymentsResult> {
+  receiptsPayments(ctx: RequestContext, ability: AppAbility, q: ReceiptsPaymentsQuery): Promise<ReceiptsPaymentsResult> {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, q.bookId);
+      const branchIds = await this.scope(ctx, ability, book, q.branchId);
       const all = await tx.select().from(accounts).where(eq(accounts.bookId, book.id)).orderBy(asc(accounts.code));
       const byId = new Map(all.map((a) => [a.id, a]));
       const picked = new Set(q.accountIds ?? []);
@@ -307,7 +322,7 @@ export class ReportsService {
       }
       const idList = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
       // a cost centre narrows the money-account lines only; the other side of each entry is taken whole
-      const ccOn = (alias: string) => q.costCenterId ? sql`and ${sql.raw(alias)}.cost_center_id = ${q.costCenterId}::uuid` : sql``;
+      const ccOn = (alias: string) => sql`${q.costCenterId ? sql`and ${sql.raw(alias)}.cost_center_id = ${q.costCenterId}::uuid` : sql``} and ${BranchesService.filter(alias, branchIds)}`;
 
       const bal = ids.length
         ? (await tx.execute<{ account_id: string; opening: string; movement: string }>(sql`
@@ -330,6 +345,7 @@ export class ReportsService {
                and exists (select 1 from accounting.journal_lines m where m.journal_id = j.id
                             and m.account_id in (${idList}) ${ccOn('m')})
                and (l.account_id not in (${idList}) ${q.costCenterId ? sql`or l.cost_center_id = ${q.costCenterId}::uuid` : sql`or true`})
+               and ${BranchesService.filter('l', branchIds)}
              group by l.journal_id, l.account_id`)).rows
         : [];
       const rpLines = lines.map((l) => ({ journalId: l.journal_id, accountId: l.account_id, debit: l.debit, credit: l.credit }));
@@ -379,12 +395,13 @@ export class ReportsService {
     });
   }
 
-  dashboard(ctx: RequestContext, bookId?: string) {
+  dashboard(ctx: RequestContext, ability: AppAbility, bookId?: string, branchId?: string) {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, bookId);
+      const branchIds = await this.scope(ctx, ability, book, branchId);
       const today = localToday(book.timeZone);
       const accs = await this.accountInfo(tx, book.id);
-      const all = await this.balances(tx, book.id, null, today, {});
+      const all = await this.balances(tx, book.id, null, today, { branchIds });
       const closing = (pred: (a: AccountInfo) => boolean, credit = false) =>
         f2(accs.filter((a) => !a.isGroup && pred(a)).reduce((s, a) => {
           const b = all.get(a.id);
@@ -395,20 +412,34 @@ export class ReportsService {
       // income vs expense for the last six calendar months (including this one)
       const [ty, tm] = today.split('-').map(Number) as [number, number];
       const months = [];
+      const spent = new Map<string, Decimal>(); // expense per account across the six months
+      const isMoney = (a: AccountInfo) => a.subtype === 'cash' || a.subtype === 'bank';
       for (let i = 5; i >= 0; i--) {
         const idx = ty * 12 + (tm - 1) - i;
         const [y, m] = [Math.floor(idx / 12), (idx % 12) + 1];
         const from = `${y}-${String(m).padStart(2, '0')}-01`;
         const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-        const b = await this.balances(tx, book.id, from, to, {});
+        const b = await this.balances(tx, book.id, from, to, { branchIds });
         const net = (type: string, credit: boolean) =>
           accs.filter((a) => !a.isGroup && a.type === type).reduce((sum, a) => {
             const x = b.get(a.id);
             const v = x ? x.debit.minus(x.credit) : ZERO;
             return sum.plus(credit ? v.neg() : v);
           }, ZERO);
+        for (const a of accs) {
+          if (a.isGroup || a.type !== 'expense') continue;
+          const x = b.get(a.id);
+          if (x) spent.set(a.id, (spent.get(a.id) ?? ZERO).plus(x.debit.minus(x.credit)));
+        }
+        // cash & bank on the last day of the month (today for the current one)
+        const end = to < today ? to : today;
+        const upTo = await this.balances(tx, book.id, null, end, { branchIds });
+        const cash = accs.filter((a) => !a.isGroup && isMoney(a)).reduce((sum, a) => {
+          const x = upTo.get(a.id);
+          return x ? sum.plus(x.opening.plus(x.debit).minus(x.credit)) : sum;
+        }, ZERO);
         const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-        months.push({ month: label, from, to, income: f2(net('income', true)), expense: f2(net('expense', false)) });
+        months.push({ month: label, from, to, income: f2(net('income', true)), expense: f2(net('expense', false)), cash: f2(cash) });
       }
       return {
         currency: book.baseCurrency,
@@ -417,6 +448,11 @@ export class ReportsService {
         receivables: closing((a) => a.subtype === 'receivable'),
         payables: closing((a) => a.subtype === 'payable', true),
         months,
+        /** The biggest expense accounts over the same six months, largest first. */
+        topExpenses: accs
+          .filter((a) => spent.has(a.id) && spent.get(a.id)!.gt(0))
+          .map((a) => ({ accountId: a.id, code: a.code, name: a.name, amount: f2(spent.get(a.id)!) }))
+          .sort((x, y) => Number(y.amount) - Number(x.amount)),
       };
     });
   }

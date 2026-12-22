@@ -12,9 +12,9 @@ const TENANT_A = '01930000-0000-7000-8000-00000000000a';
 const TENANT_B = '01930000-0000-7000-8000-00000000000b';
 
 const people = [
-  { subject: 'dev-owner', tenant: TENANT_A, email: 'owner@demo.test', name: 'Demo Owner', owner: true },
-  { subject: 'dev-clerk', tenant: TENANT_A, email: 'clerk@demo.test', name: 'Demo Clerk', owner: false },
-  { subject: 'dev-other-owner', tenant: TENANT_B, email: 'owner@other.test', name: 'Other Tenant Owner', owner: true },
+  { subject: 'dev-owner', tenant: TENANT_A, email: 'arif.hossain@shaplamart.example', name: 'Arif Hossain', owner: true },
+  { subject: 'dev-clerk', tenant: TENANT_A, email: 'mitu.akter@shaplamart.example', name: 'Mitu Akter', owner: false },
+  { subject: 'dev-other-owner', tenant: TENANT_B, email: 'owner@other.example', name: 'Other Organization Owner', owner: true },
 ];
 
 const client = new pg.Client({ connectionString: url });

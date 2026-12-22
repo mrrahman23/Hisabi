@@ -31,7 +31,7 @@ export function Field({ label, error, hint, children, required }: { label: React
   // with plain buttons in a bottom-aligned toolbar.
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <Label htmlFor={id}>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Label htmlFor={id} className="text-[13px] font-bold text-muted-foreground">{label}{required && <span className="text-destructive"> *</span>}</Label>
       {control}
       {desc && <div id={`${id}-desc`}>{desc}</div>}
     </div>

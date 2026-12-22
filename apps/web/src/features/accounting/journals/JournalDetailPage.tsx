@@ -6,7 +6,8 @@ import {
   Button, Card, CardBody, CardHeader, ConfirmDialog, Dialog, DialogContent, DialogFooter, ErrorState, Field, Input, ListSkeleton, PageHeader,
 } from '@/components/ui';
 import { formatDateTime } from '@/lib/utils';
-import { type Journal, useDeleteJournal, useJournal, usePostJournal, useReverseJournal } from '../api';
+import { type Journal, useBranchNames, useDeleteJournal, useJournal, usePostJournal, useReverseJournal } from '../api';
+import { PartyLink } from '@/features/parties/PartyPicker';
 import { DateInput, fmtDate, JOURNAL_TYPE_LABELS, JournalStatusBadge, money } from '../shared';
 
 export function JournalDetailPage() {
@@ -18,6 +19,9 @@ export function JournalDetailPage() {
 }
 
 function Detail({ j }: { j: Journal }) {
+  const branchName = useBranchNames();
+  const others = [...new Set(j.lines.map((l) => l.branchId).filter((b): b is string => !!b && b !== j.branchId))];
+  const interBranch = others.length ? others.map((b) => branchName(b)).join(', ') : null;
   const navigate = useNavigate();
   const { canOnDoc } = useSession();
   const canCreate = useCan('accounting.journal:create');
@@ -81,8 +85,10 @@ function Detail({ j }: { j: Journal }) {
                       <Link to={`/accounting/reports/ledger?accountId=${l.accountId}`} className="hover:underline">
                         <span className="tabular text-muted-foreground">{l.accountCode}</span> {l.accountName}
                       </Link>
+                      {l.partyId && <div className="text-xs"><PartyLink id={l.partyId} /></div>}
                       {l.description && <div className="text-xs text-muted-foreground sm:hidden">{l.description}</div>}
                       {l.costCenterCode && <div className="text-xs text-muted-foreground">Cost centre {l.costCenterCode}</div>}
+                      {interBranch && <div className="text-xs text-muted-foreground">{branchName(l.branchId)}</div>}
                     </td>
                     <td className="hidden px-4 py-2.5 text-muted-foreground sm:table-cell">{l.description}</td>
                     <td className="px-4 py-2.5 text-right tabular">{money(l.debit, { zeroAsDash: true })}</td>
@@ -107,6 +113,8 @@ function Detail({ j }: { j: Journal }) {
           <CardBody>
             <dl className="space-y-2.5 text-sm">
               <Row label="Date" value={fmtDate(j.date)} />
+              {j.branchId && <Row label="Branch" value={branchName(j.branchId)} />}
+              {interBranch && <Row label="Also in" value={interBranch} />}
               <Row label="Type" value={JOURNAL_TYPE_LABELS[j.journalType]} />
               <Row label="Reference" value={j.reference ?? '—'} />
               <Row label="Currency" value={j.currency} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAbility, canOn, canUse, redact } from './ability.js';
+import { buildAbility, canOn, canUse, redact, scopeReach } from './ability.js';
 import { PermissionCatalog } from './permissions.js';
 import { resolvePlaceholders } from './placeholders.js';
 
@@ -114,5 +114,19 @@ describe('placeholders', () => {
       d: '2026-12-15', p: '2026-12-16', m: '2026-11-15', u: 'u',
     });
     expect(resolvePlaceholders({ d: '$today' }, { ...ctx, timeZone: 'UTC' })).toEqual({ d: '2026-12-14' });
+  });
+});
+
+describe('scopeReach', () => {
+  it('reports the places roles were given for', () => {
+    const ab = buildAbility(catalog, { ...base, policies: [], assignments: [
+      { scopeType: 'branch', scopeId: BRANCH_A, permissions: ['acc.journal:post'] },
+      { scopeType: 'location', scopeId: 'loc-1', permissions: ['inv.item:read'] },
+    ] });
+    expect(scopeReach(ab)).toEqual({ all: false, company: [], branch: [BRANCH_A], location: ['loc-1'] });
+  });
+  it('is everywhere for a role given for the whole organization', () => {
+    const ab = buildAbility(catalog, { ...base, policies: [], assignments: [{ scopeType: 'tenant', scopeId: null, permissions: ['acc.journal:read'] }] });
+    expect(scopeReach(ab).all).toBe(true);
   });
 });

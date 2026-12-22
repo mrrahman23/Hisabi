@@ -33,22 +33,22 @@ export function DataTable<T>({
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b text-left text-xs font-bold text-muted-foreground">
               {columns.map((c) => (
-                <th key={c.key} className={cn('px-4 py-2.5 font-medium', c.numeric && 'text-right', c.className)}>{c.header}</th>
+                <th key={c.key} className={cn('px-4 py-3 font-bold first:pl-5 last:pr-5', c.numeric && 'text-right', c.className)}>{c.header}</th>
               ))}
               {rowActions && <th className="w-12 px-2" />}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr
+              <tr data-enter="row"
                 key={rowKey(r)}
                 onClick={onRowClick ? () => onRowClick(r) : undefined}
-                className={cn('border-b last:border-0', onRowClick && 'cursor-pointer hover:bg-muted/40')}
+                className={cn('border-b last:border-0', onRowClick && 'cursor-pointer hover:bg-foreground/[0.03]')}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={cn('px-4 py-3 align-middle', c.numeric && 'text-right tabular', c.className)}>{c.cell(r)}</td>
+                  <td key={c.key} className={cn('px-4 py-3.5 align-middle first:pl-5 last:pr-5', c.numeric && 'text-right tabular', c.className)}>{c.cell(r)}</td>
                 ))}
                 {rowActions && <td className="px-2 text-right" onClick={(e) => e.stopPropagation()}>{rowActions(r)}</td>}
               </tr>
@@ -58,7 +58,7 @@ export function DataTable<T>({
       </div>
       <ul className="divide-y md:hidden">
         {rows.map((r) => (
-          <li
+          <li data-enter="row"
             key={rowKey(r)}
             onClick={onRowClick ? () => onRowClick(r) : undefined}
             className={cn('flex gap-3 px-4 py-3', onRowClick && 'cursor-pointer active:bg-muted/60')}

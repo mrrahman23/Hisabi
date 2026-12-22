@@ -5,6 +5,7 @@ export const bn: Partial<Record<keyof typeof en, string>> = {
   'nav.approvals': 'অনুমোদন',
   'nav.administration': 'প্রশাসন',
   'nav.accounting': 'হিসাব',
+  'nav.organization': 'প্রতিষ্ঠান',
   'nav.users': 'ব্যবহারকারী',
   'nav.roles': 'ভূমিকা',
   'nav.policies': 'প্রবেশাধিকার নীতি',

@@ -44,10 +44,12 @@ export function ApprovalsPage() {
                     <div className="min-w-0 sm:flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-medium capitalize">{docLabel(r.documentType)}</span>
-                        <span className="truncate font-mono text-sm text-muted-foreground">{r.documentId}</span>
+                        {typeof r.snapshot.title === 'string' && r.snapshot.title
+                          ? <span className="truncate text-sm">{r.snapshot.title}</span>
+                          : <span className="truncate font-mono text-sm text-muted-foreground">{r.documentId}</span>}
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground">
-                        {userName(r.requestedBy)} · {formatDateTime(r.createdAt)}{r.status === 'pending' && ` · step ${r.currentSeq}`}
+                        {r.requestedByName ?? userName(r.requestedBy)} · {formatDateTime(r.createdAt)}{r.status === 'pending' && ` · step ${r.currentSeq}`}
                       </div>
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">

@@ -7,8 +7,13 @@ import { useSession } from '@/auth/session';
 export function useNav(): { sections: NavSection[]; items: NavItem[]; commands: CommandItem[] } {
   const { can } = useSession();
   return useMemo(() => {
-    const sections = modules
-      .flatMap((m) => m.nav ?? [])
+    // modules may add items to the same section (e.g. Organization into Administration): merge by id, first position wins
+    const merged = new Map<string, NavSection>();
+    for (const s of modules.flatMap((m) => m.nav ?? [])) {
+      const have = merged.get(s.id);
+      merged.set(s.id, have ? { ...have, items: [...have.items, ...s.items] } : s);
+    }
+    const sections = [...merged.values()]
       .map((s) => ({ ...s, items: s.items.filter((i) => !i.permission || can(i.permission)) }))
       .filter((s) => s.items.length > 0);
     const commands = modules.flatMap((m) => m.commands ?? []).filter((c) => !c.permission || can(c.permission));

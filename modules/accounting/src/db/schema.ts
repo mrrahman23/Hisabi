@@ -68,7 +68,9 @@ export const journals = acc.table('journals', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
   bookId: uuid('book_id').notNull(),
+  branchId: uuid('branch_id'),
   number: text('number'),
+  numberTag: text('number_tag'),
   journalType: text('journal_type').notNull(),
   series: text('series'),
   date: date('date').notNull(),
@@ -132,5 +134,93 @@ export const reportDefinitions = acc.table('report_definitions', {
   definition: jsonb('definition').notNull(),
   createdBy: uuid('created_by'),
   createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const itemAccounts = acc.table('item_accounts', {
+  tenantId: uuid('tenant_id').notNull(),
+  bookId: uuid('book_id').notNull(),
+  accountGroupId: uuid('account_group_id'),
+  role: text('role').notNull(),
+  accountId: uuid('account_id').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const unpostedEvents = acc.table('unposted_events', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  eventId: uuid('event_id').notNull(),
+  source: text('source').notNull(),
+  topic: text('topic').notNull(),
+  documentId: text('document_id').notNull(),
+  documentNumber: text('document_number'),
+  documentDate: date('document_date'),
+  companyId: uuid('company_id'),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+  error: text('error').notNull(),
+  attempts: integer('attempts').notNull(),
+  status: text('status', { enum: ['open', 'posted', 'dismissed'] }).notNull(),
+  journalId: uuid('journal_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  resolvedBy: uuid('resolved_by'),
+  resolvedAt: ts('resolved_at'),
+  note: text('note'),
+});
+
+export const partyAccounts = acc.table('party_accounts', {
+  tenantId: uuid('tenant_id').notNull(),
+  bookId: uuid('book_id').notNull(),
+  kind: text('kind', { enum: ['customer', 'supplier'] }).notNull(),
+  partyGroupId: uuid('party_group_id'),
+  accountId: uuid('account_id').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const taxCodes = acc.table('tax_codes', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['standard', 'reduced', 'truncated', 'zero', 'exempt', 'out_of_scope'] }).notNull(),
+  rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
+  description: text('description'),
+  sort: integer('sort').notNull(),
+  isActive: boolean('is_active').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const withholdingCodes = acc.table('withholding_codes', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  code: text('code').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind', { enum: ['vds', 'tds'] }).notNull(),
+  rate: numeric('rate', { precision: 7, scale: 4 }).notNull(),
+  base: text('base', { enum: ['net', 'vat', 'gross'] }).notNull(),
+  section: text('section'),
+  description: text('description'),
+  sort: integer('sort').notNull(),
+  isActive: boolean('is_active').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const withholdingAccounts = acc.table('withholding_accounts', {
+  tenantId: uuid('tenant_id').notNull(),
+  bookId: uuid('book_id').notNull(),
+  codeId: uuid('code_id'),
+  kind: text('kind', { enum: ['vds', 'tds'] }).notNull(),
+  accountId: uuid('account_id').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const taxAccounts = acc.table('tax_accounts', {
+  tenantId: uuid('tenant_id').notNull(),
+  bookId: uuid('book_id').notNull(),
+  taxCodeId: uuid('tax_code_id'),
+  role: text('role', { enum: ['output', 'input'] }).notNull(),
+  accountId: uuid('account_id').notNull(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });

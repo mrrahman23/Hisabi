@@ -1,6 +1,6 @@
-import { Check, X } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useSession } from '@/auth/session';
 import { Button, Card, CardBody, CardHeader, Dialog, DialogContent, DialogFooter, ErrorState, Field, ListSkeleton, PageHeader, Textarea } from '@/components/ui';
 import { formatMoney } from '@/lib/money';
@@ -8,12 +8,19 @@ import { cn, formatDateTime } from '@/lib/utils';
 import { useApproval, useDecide, useNameLookup } from '../api';
 import { ApprovalStatusBadge, docLabel } from './ApprovalsPage';
 
+/** Ids and the like that workflows match on; approvers read the plain fields instead. */
+const HIDDEN_KEY = /(_id|_by)$/;
+/** Where each kind of document opens. */
+const DOC_LINKS: Record<string, (id: string) => string> = {
+  'accounting.journal': (id) => `/accounting/journals/${id}`,
+};
+
 export function ApprovalDetailPage() {
   const { id = '' } = useParams();
   const q = useApproval(id);
   const decide = useDecide(id);
   const { me } = useSession();
-  const { userName, roleName } = useNameLookup();
+  const { userName, roleName } = useNameLookup(q.data?.names);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [comment, setComment] = useState('');
 
@@ -27,8 +34,8 @@ export function ApprovalDetailPage() {
   return (
     <div className={cn(pending && 'pb-24 md:pb-0')}>
       <PageHeader
-        title={<span className="capitalize">{docLabel(r.documentType)} <span className="font-mono text-muted-foreground">{r.documentId}</span></span>}
-        description={`Requested by ${userName(r.requestedBy)} · ${formatDateTime(r.createdAt)}`}
+        title={typeof r.snapshot.title === 'string' && r.snapshot.title ? r.snapshot.title : <span className="capitalize">{docLabel(r.documentType)} <span className="font-mono text-muted-foreground">{r.documentId}</span></span>}
+        description={`${docLabel(r.documentType)} · requested by ${userName(r.requestedBy)} · ${formatDateTime(r.createdAt)}`}
         actions={<ApprovalStatusBadge status={r.status} />}
       />
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem] [&>*]:min-w-0">
@@ -36,13 +43,16 @@ export function ApprovalDetailPage() {
           <CardHeader title="Document summary" />
           <CardBody>
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-              {Object.entries(r.snapshot).map(([k, v]) => (
+              {Object.entries(r.snapshot).filter(([k, v]) => !HIDDEN_KEY.test(k) && v !== null && v !== '').map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="capitalize text-muted-foreground">{k.replaceAll('_', ' ')}</dt>
                   <dd className="break-all font-medium tabular">{formatSnapshotValue(k, v)}</dd>
                 </div>
               ))}
             </dl>
+            {DOC_LINKS[r.documentType] && (
+              <Link to={DOC_LINKS[r.documentType]!(r.documentId)} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Open the document <ChevronRight className="size-4" /></Link>
+            )}
           </CardBody>
         </Card>
         <Card>

@@ -87,3 +87,25 @@ export function redact<T extends Record<string, unknown>>(ability: AppAbility, k
   }
   return out;
 }
+
+/** Where a user's roles apply: everywhere, or only in these companies, branches and locations. */
+export interface ScopeReach { all: boolean; company: string[]; branch: string[]; location: string[] }
+
+/**
+ * Read the places out of an ability: a role given for the whole organization means `all`; a role given
+ * for one company, branch or location adds that id. Deny rules and non-scope conditions are ignored:
+ * this drives what a user can switch to and look at, not what they may do.
+ */
+export function scopeReach(ability: AppAbility): ScopeReach {
+  const r: ScopeReach = { all: false, company: [], branch: [], location: [] };
+  for (const rule of ability.rules) {
+    if (rule.inverted) continue;
+    const c = rule.conditions as Record<string, unknown> | undefined;
+    if (!c || !Object.keys(c).length) { r.all = true; continue; }
+    for (const t of ['company', 'branch', 'location'] as const) {
+      const v = c[`${t}_id`];
+      if (typeof v === 'string' && !r[t].includes(v)) r[t].push(v);
+    }
+  }
+  return r;
+}

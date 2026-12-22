@@ -11,13 +11,43 @@
       "path": "packages/iam-contracts"
     },
     {
+      "path": "packages/org-contracts"
+    },
+    {
+      "path": "packages/parties-contracts"
+    },
+    {
       "path": "packages/accounting-contracts"
+    },
+    {
+      "path": "packages/inventory-contracts"
+    },
+    {
+      "path": "packages/sales-contracts"
+    },
+    {
+      "path": "packages/purchase-contracts"
     },
     {
       "path": "modules/iam"
     },
     {
+      "path": "modules/org"
+    },
+    {
+      "path": "modules/parties"
+    },
+    {
       "path": "modules/accounting"
+    },
+    {
+      "path": "modules/inventory"
+    },
+    {
+      "path": "modules/sales"
+    },
+    {
+      "path": "modules/purchase"
     },
     {
       "path": "apps/api"

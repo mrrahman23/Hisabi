@@ -9,7 +9,7 @@ import type {
   UpdateRoleInput,
   UpdateUserInput,
 } from '@erp/iam-contracts';
-import type { Assignment } from '@/auth/session';
+import { type Assignment, useCan } from '@/auth/session';
 import { api } from '@/lib/api';
 import { useApiMutation } from '@/lib/query';
 
@@ -23,9 +23,9 @@ export interface Policy { id: string; subjectType: 'user' | 'role'; subjectId: s
 export interface WorkflowStep { id: string; seq: number; name: string; approverType: 'role' | 'user'; approverRef: string; requiredApprovals: number; slaHours: number | null }
 export interface Workflow { id: string; code: string; version: number; name: string; documentType: string; condition: Record<string, unknown> | null; priority: number; allowSelfApproval: boolean; isActive: boolean; createdAt: string; steps: WorkflowStep[] }
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
-export interface ApprovalRequest { id: string; documentType: string; documentId: string; definitionId: string; snapshot: Record<string, unknown>; requestedBy: string; currentSeq: number; status: ApprovalStatus; createdAt: string; decidedAt: string | null }
+export interface ApprovalRequest { id: string; documentType: string; documentId: string; definitionId: string; snapshot: Record<string, unknown>; requestedBy: string; requestedByName?: string | null; currentSeq: number; status: ApprovalStatus; createdAt: string; decidedAt: string | null }
 export interface ApprovalAction { id: string; requestId: string; seq: number; actorId: string; decision: 'approve' | 'reject'; comment: string | null; createdAt: string }
-export interface ApprovalDetail extends ApprovalRequest { steps: WorkflowStep[]; actions: ApprovalAction[] }
+export interface ApprovalDetail extends ApprovalRequest { steps: WorkflowStep[]; actions: ApprovalAction[]; names?: Record<string, string> }
 export interface AuditEntry { seq: string; id: string; actor_id: string | null; action: string; entity_type: string; entity_id: string | null; before: unknown; after: unknown; ip: string | null; request_id: string | null; created_at: string; hash: string }
 export interface EffectiveAccess { permissions: string[]; rules: unknown[] }
 
@@ -49,7 +49,7 @@ const ALL = [iamKeys.all, ['me']] as const;
 
 /* ---------- catalog & roles ---------- */
 export const useCatalog = () => useQuery({ queryKey: iamKeys.catalog, queryFn: () => api<Catalog>('/v1/iam/permissions'), staleTime: 5 * 60_000 });
-export const useRoles = () => useQuery({ queryKey: iamKeys.roles, queryFn: () => api<Role[]>('/v1/iam/roles') });
+export const useRoles = (enabled = true) => useQuery({ enabled, queryKey: iamKeys.roles, queryFn: () => api<Role[]>('/v1/iam/roles') });
 export const useRole = (id: string | undefined) =>
   useQuery({ queryKey: iamKeys.role(id ?? ''), queryFn: () => api<Role>(`/v1/iam/roles/${id}`), enabled: !!id });
 
@@ -61,8 +61,9 @@ export const useDeleteRole = () =>
   useApiMutation((id: string) => api<void>(`/v1/iam/roles/${id}`, { method: 'DELETE' }), { invalidate: ALL, success: 'Role deleted' });
 
 /* ---------- users ---------- */
-export const useUsers = (search?: string) =>
+export const useUsers = (search?: string, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: iamKeys.users(search),
     queryFn: () => api<User[]>('/v1/iam/users', { query: { search, limit: 200 } }),
     placeholderData: keepPreviousData,
@@ -122,10 +123,11 @@ export const useAudit = (f: { entityType?: string; entityId?: string; offset?: n
 export const verifyAudit = () => api<{ intact: boolean; brokenAtSeq: string | null }>('/v1/iam/audit/verify');
 
 /** Lookup maps for showing names instead of ids. */
-export function useNameLookup() {
-  const users = useUsers();
-  const roles = useRoles();
-  const userName = (id: string | null | undefined) => (id && users.data?.find((u) => u.id === id)?.displayName) || (id ? `${id.slice(0, 8)}…` : '—');
-  const roleName = (id: string) => roles.data?.find((r) => r.id === id)?.name ?? `${id.slice(0, 8)}…`;
+/** Names for user and role ids; `known` (names the server sent with a document) is used first. Lists are only fetched when readable. */
+export function useNameLookup(known?: Record<string, string>) {
+  const users = useUsers(undefined, useCan('iam.user:read'));
+  const roles = useRoles(useCan('iam.role:read'));
+  const userName = (id: string | null | undefined) => (id && (known?.[id] ?? users.data?.find((u) => u.id === id)?.displayName)) || (id ? `${id.slice(0, 8)}…` : '—');
+  const roleName = (id: string) => known?.[id] ?? roles.data?.find((r) => r.id === id)?.name ?? `${id.slice(0, 8)}…`;
   return { userName, roleName, users: users.data ?? [], roles: roles.data ?? [] };
 }

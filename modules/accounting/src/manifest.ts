@@ -24,13 +24,13 @@ export const accountingManifest: PermissionManifest = {
     { key: 'accounting.report:manage', description: 'Create and edit custom reports', scopes: tenantOnly },
   ],
   roleTemplates: [
-    { code: 'chief_accountant', name: 'Chief Accountant', description: 'Full control of accounting, including setup, period close and posting rules', permissions: ['accounting.*'] },
+    { code: 'chief_accountant', name: 'Chief Accountant', description: 'Full control of accounting, including setup, period close and posting rules', permissions: ['accounting.*', 'parties.*'] },
     {
       code: 'accountant', name: 'Accountant', description: 'Records and posts journals and runs reports',
-      permissions: ['accounting.*:read', 'accounting.journal:create', 'accounting.journal:post', 'accounting.journal:reverse', 'accounting.report:manage'],
+      permissions: ['accounting.*:read', 'accounting.journal:create', 'accounting.journal:post', 'accounting.journal:reverse', 'accounting.report:manage', 'parties.party:read', 'parties.party:manage'],
     },
-    { code: 'bookkeeper', name: 'Bookkeeper', description: 'Prepares draft journals for review', permissions: ['accounting.*:read', 'accounting.journal:create'] },
-    { code: 'accounting_viewer', name: 'Accounting Viewer', description: 'Read-only access to accounting and reports', permissions: ['accounting.*:read'] },
+    { code: 'bookkeeper', name: 'Bookkeeper', description: 'Prepares draft journals for review', permissions: ['accounting.*:read', 'accounting.journal:create', 'parties.party:read'] },
+    { code: 'accounting_viewer', name: 'Accounting Viewer', description: 'Read-only access to accounting and reports', permissions: ['accounting.*:read', 'parties.party:read'] },
     { code: 'accounting_integration', name: 'Accounting Integration', description: 'For other software: send events, read accounts', permissions: ['accounting.event:post', 'accounting.account:read', 'accounting.journal:read'] },
   ],
 };

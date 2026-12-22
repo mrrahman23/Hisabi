@@ -1,0 +1,36 @@
+{
+  "name": "@erp/purchase",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "tags": [
+      "type:module",
+      "module:purchase"
+    ]
+  },
+  "dependencies": {
+    "@erp/accounting-contracts": "workspace:*",
+    "@erp/authz": "workspace:*",
+    "@erp/iam-contracts": "workspace:*",
+    "@erp/inventory-contracts": "workspace:*",
+    "@erp/org-contracts": "workspace:*",
+    "@erp/parties-contracts": "workspace:*",
+    "@erp/platform": "workspace:*",
+    "@erp/purchase-contracts": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "decimal.js": "^10.6.0",
+    "drizzle-orm": "^0.45.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  }
+}

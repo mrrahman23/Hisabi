@@ -2,7 +2,7 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { Button, Card, ErrorState, ListSkeleton } from '@/components/ui';
 import { formatDateTime } from '@/lib/utils';
-import { type Book, type Journal, useJournal } from '../api';
+import { type Book, type Journal, useBranchNames, useJournal } from '../api';
 import { fmtDate, Letterhead, money, WithBook } from '../shared';
 import { amountInWords, voucherTitle } from '../words';
 
@@ -26,6 +26,7 @@ export function VoucherPrintPage() {
 }
 
 function VoucherSheet({ j, book }: { j: Journal; book: Book }) {
+  const branchName = useBranchNames();
   const pay = j.journalType === 'payment';
   // cash/bank vouchers (series CP, BP, CR, BR) keep their cash/bank account on line 1 and print
   // the particulars as "Amount"; other journals print debit and credit
@@ -40,6 +41,7 @@ function VoucherSheet({ j, book }: { j: Journal; book: Book }) {
       <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-1">
         <div className="flex gap-2"><dt className="w-24 font-semibold">Voucher no.</dt><dd className="tabular">{j.number ?? 'DRAFT (not posted)'}</dd></div>
         <div className="flex justify-end gap-2"><dt className="font-semibold">Date</dt><dd>{fmtDate(j.date)}</dd></div>
+        {j.branchId && (book.branches.length > 1 || !book.allBranches) && <div className="flex gap-2"><dt className="w-24 font-semibold">Branch</dt><dd>{branchName(j.branchId)}</dd></div>}
         {cashLine && <div className="flex gap-2"><dt className="w-24 font-semibold">{pay ? 'Paid from' : 'Received in'}</dt><dd>{cashLine.accountCode} {cashLine.accountName}</dd></div>}
         {j.reference && <div className="flex justify-end gap-2"><dt className="font-semibold">Reference</dt><dd>{j.reference}</dd></div>}
       </dl>

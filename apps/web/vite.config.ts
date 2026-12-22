@@ -7,6 +7,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const api = process.env.VITE_API_PROXY ?? 'http://localhost:3000';
+const proxy = { '/v1': api, '/dev': api, '/health': api };
 
 /**
  * Serves the user guide (docs/user-guide, kept in the repo as the one copy) at /user-guide:
@@ -48,8 +49,8 @@ export default defineConfig({
         name: 'Hisabi',
         short_name: 'Hisabi',
         description: 'Accounting, inventory and business management',
-        theme_color: '#0f766e',
-        background_color: '#ffffff',
+        theme_color: '#eef0ec',
+        background_color: '#eef0ec',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -58,6 +59,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // the app shell plus its self-hosted fonts, so the till looks right offline too
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         // API responses are never cached by the service worker: data must stay fresh and per-user.
         // The user guide is a plain page of its own, not a route of the app.
         navigateFallbackDenylist: [/^\/v1\//, /^\/dev\//, /^\/health/, /^\/user-guide/],
@@ -65,11 +68,7 @@ export default defineConfig({
     }),
   ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  server: {
-    proxy: {
-      '/v1': api,
-      '/dev': api,
-      '/health': api,
-    },
-  },
+  server: { proxy },
+  // `vite preview` serves the production build with its service worker: the way to try the till offline
+  preview: { proxy },
 });

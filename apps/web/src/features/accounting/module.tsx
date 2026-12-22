@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, CalendarRange, FileSpreadsheet, LayoutDashboard, ListTree, Settings2, Workflow } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, HandCoins, Receipt, CalendarRange, FileSpreadsheet, LayoutDashboard, ListTree, Settings2, Workflow } from 'lucide-react';
 import { Guard, lazyPage } from '@/app/guard';
 import type { AppModule } from '@/app/types';
 
@@ -17,11 +17,26 @@ const VoucherPage = lazyPage(() => import('./vouchers/VoucherPage'), 'VoucherPag
 const VoucherPrintPage = lazyPage(() => import('./vouchers/VoucherPrintPage'), 'VoucherPrintPage');
 const ReceiptsPaymentsPage = lazyPage(() => import('./reports/ReceiptsPaymentsPage'), 'ReceiptsPaymentsPage');
 const SettingsPage = lazyPage(() => import('./settings/SettingsPage'), 'SettingsPage');
+const ItemAccountsPage = lazyPage(() => import('./settings/ItemAccountsPage'), 'ItemAccountsPage');
+const UnpostedPage = lazyPage(() => import('./journals/UnpostedPage'), 'UnpostedPage');
 const LedgerPage = lazyPage(() => import('./reports/LedgerPage'), 'LedgerPage');
+const AgeingPage = lazyPage(() => import('./reports/AgeingPage'), 'AgeingPage');
+const PartyAccountsPage = lazyPage(() => import('./settings/PartyAccountsPage'), 'PartyAccountsPage');
+const TaxCodesPage = lazyPage(() => import('./settings/TaxCodesPage'), 'TaxCodesPage');
+const WithholdingCodesPage = lazyPage(() => import('./settings/WithholdingCodesPage'), 'WithholdingCodesPage');
 
 export const accountingModule: AppModule = {
   id: 'accounting',
   nav: [
+    {
+      // joins the Customers & suppliers section
+      id: 'trade',
+      label: 'Customers & suppliers',
+      items: [
+        { to: '/accounting/reports/receivables', label: 'Receivables', icon: HandCoins, permission: 'accounting.report:read' },
+        { to: '/accounting/reports/payables', label: 'Payables', icon: Receipt, permission: 'accounting.report:read' },
+      ],
+    },
     {
       id: 'accounting',
       label: 'nav.accounting',
@@ -51,6 +66,13 @@ export const accountingModule: AppModule = {
     { id: 'ac.settings', group: 'Actions', label: 'Accounting settings', to: '/accounting/settings', permission: 'accounting.book:read', keywords: ['rules', 'defaults', 'negative cash'] },
     { id: 'ac.ledger', group: 'Reports', label: 'Account ledger', to: '/accounting/reports/ledger', permission: 'accounting.report:read', keywords: ['statement'] },
     { id: 'ac.builder', group: 'Actions', label: 'Build a custom report', to: '/accounting/reports/builder', permission: 'accounting.report:manage', keywords: ['report builder'] },
+    { id: 'ac.itemacc', group: 'Pages', label: 'Item accounts (where stock books)', to: '/accounting/settings/item-accounts', permission: 'accounting.book:read', keywords: ['inventory', 'cogs', 'stock', 'account group', 'grni'] },
+    { id: 'ac.unposted', group: 'Pages', label: 'Unposted stock documents', to: '/accounting/unposted', permission: 'accounting.journal:read', keywords: ['inventory', 'failed', 'retry'] },
+    { id: 'ac.recv', group: 'Reports', label: 'Receivables (customer ageing)', to: '/accounting/reports/receivables', permission: 'accounting.report:read', keywords: ['debtors', 'ageing', 'aging', 'outstanding', 'due'] },
+    { id: 'ac.pay', group: 'Reports', label: 'Payables (supplier ageing)', to: '/accounting/reports/payables', permission: 'accounting.report:read', keywords: ['creditors', 'ageing', 'aging', 'due'] },
+    { id: 'ac.partyacc', group: 'Pages', label: 'Customer & supplier accounts (control accounts)', to: '/accounting/settings/party-accounts', permission: 'accounting.book:read', keywords: ['receivable', 'payable', 'debtors', 'creditors', 'group'] },
+    { id: 'ac.wht', group: 'Pages', label: 'Withholding codes (VDS & TDS)', to: '/accounting/settings/withholding', permission: 'accounting.book:read', keywords: ['vds', 'tds', 'ait', 'source tax', 'mushak 6.6'] },
+    { id: 'ac.vat', group: 'Pages', label: 'VAT codes', to: '/accounting/settings/vat', permission: 'accounting.book:read', keywords: ['tax', 'mushak', 'rate', '15%'] },
     { id: 'ac.drafts', group: 'Actions', label: 'Draft journals', to: '/accounting/journals?status=draft', permission: 'accounting.journal:read' },
   ],
   routes: [
@@ -77,7 +99,18 @@ export const accountingModule: AppModule = {
           element: <Guard permission="accounting.journal:create"><VoucherPage /></Guard>,
         },
         { path: 'periods', handle: { crumb: 'Periods' }, element: <Guard permission="accounting.period:read"><PeriodsPage /></Guard> },
-        { path: 'settings', handle: { crumb: 'Settings' }, element: <Guard permission="accounting.book:read"><SettingsPage /></Guard> },
+        {
+          path: 'settings',
+          handle: { crumb: 'Settings' },
+          children: [
+            { index: true, element: <Guard permission="accounting.book:read"><SettingsPage /></Guard> },
+            { path: 'item-accounts', handle: { crumb: 'Item accounts' }, element: <Guard permission="accounting.book:read"><ItemAccountsPage /></Guard> },
+            { path: 'party-accounts', handle: { crumb: 'Customer & supplier accounts' }, element: <Guard permission="accounting.book:read"><PartyAccountsPage /></Guard> },
+            { path: 'vat', handle: { crumb: 'VAT codes' }, element: <Guard permission="accounting.book:read"><TaxCodesPage /></Guard> },
+            { path: 'withholding', handle: { crumb: 'Withholding' }, element: <Guard permission="accounting.book:read"><WithholdingCodesPage /></Guard> },
+          ],
+        },
+        { path: 'unposted', handle: { crumb: 'Unposted' }, element: <Guard permission="accounting.journal:read"><UnpostedPage /></Guard> },
         { path: 'posting-rules', handle: { crumb: 'Integrations' }, element: <Guard permission="accounting.posting_rule:read"><PostingRulesPage /></Guard> },
         {
           path: 'reports',
@@ -88,6 +121,8 @@ export const accountingModule: AppModule = {
             { path: 'group', handle: { crumb: 'Group ledger' }, element: <Guard permission="accounting.report:read"><TrialBalancePage /></Guard> },
             { path: 'receipts-payments', handle: { crumb: 'Receipts & payments' }, element: <Guard permission="accounting.report:read"><ReceiptsPaymentsPage /></Guard> },
             { path: 'ledger', handle: { crumb: 'Ledger' }, element: <Guard permission="accounting.report:read"><LedgerPage /></Guard> },
+            { path: 'receivables', handle: { crumb: 'Receivables' }, element: <Guard permission="accounting.report:read"><AgeingPage /></Guard> },
+            { path: 'payables', handle: { crumb: 'Payables' }, element: <Guard permission="accounting.report:read"><AgeingPage /></Guard> },
             { path: 'builder', handle: { crumb: 'Builder' }, element: <Guard permission="accounting.report:manage"><ReportBuilderPage /></Guard> },
             { path: 'view/:code', handle: { crumb: 'Report' }, element: <Guard permission="accounting.report:read"><ReportViewerPage /></Guard> },
           ],

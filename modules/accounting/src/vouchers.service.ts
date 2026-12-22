@@ -5,6 +5,7 @@ import type { AppAbility } from '@erp/authz';
 import { DATABASE, type Db, type RequestContext } from '@erp/platform';
 import { VOUCHER_SERIES, type VoucherInput } from '@erp/accounting-contracts';
 import { BooksService } from './books.service.js';
+import { BranchesService } from './branches.service.js';
 import { accounts } from './db/schema.js';
 import { type LineData, JournalsService } from './journals.service.js';
 
@@ -18,11 +19,13 @@ export class VouchersService {
     @Inject(DATABASE) private readonly db: Db,
     private readonly books: BooksService,
     private readonly journals: JournalsService,
+    private readonly branches: BranchesService,
   ) {}
 
   async create(ctx: RequestContext, ability: AppAbility, input: VoucherInput) {
     const res = await this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, input.bookId);
+      const branchId = await this.branches.forEntry(ctx, ability, book, input.branchId);
       const [cash] = await tx.select().from(accounts).where(and(eq(accounts.id, input.cashAccountId), eq(accounts.bookId, book.id)));
       if (!cash) throw new BadRequestException('Cash/bank account not found');
       if (cash.isGroup || !cash.isActive) throw new UnprocessableEntityException(`${cash.code} ${cash.name} cannot take entries`);
@@ -42,12 +45,13 @@ export class VouchersService {
       const lines: LineData[] = [
         { accountId: cash.id, ...side(net, !pay), description: input.narration || null, costCenterId: input.costCenterId ?? null, branchId: null, partyId: null },
         ...input.lines.map((l) => ({
-          accountId: l.accountId,
+          // a customer (receipt) or supplier (payment) without an account settles on its group's control account
+          accountId: l.accountId ?? '',
           ...side(l.amount, pay),
           description: l.description ?? null,
           costCenterId: l.costCenterId ?? input.costCenterId ?? null,
           branchId: null,
-          partyId: null,
+          partyId: l.partyId ?? null,
         })),
       ];
       if (!discount.isZero() && input.discountAccountId) {
@@ -60,6 +64,7 @@ export class VouchersService {
         book,
         {
           journalType: input.kind,
+          branchId,
           series: VOUCHER_SERIES[input.kind][input.mode],
           date: input.date,
           memo: input.narration,
@@ -73,6 +78,6 @@ export class VouchersService {
       );
     });
     if (input.post && !res.duplicate) return this.journals.post(ctx, ability, res.id);
-    return this.journals.get(ctx, res.id);
+    return this.journals.get(ctx, res.id, ability);
   }
 }

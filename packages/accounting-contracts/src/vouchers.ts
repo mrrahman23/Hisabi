@@ -21,16 +21,21 @@ export const VOUCHER_SERIES: Record<VoucherKind, Record<VoucherMode, string>> = 
 };
 
 export const VoucherLineInput = z.object({
-  accountId: z.string().uuid(),
+  /** May be left out when a party is given: the control account of its group is used. */
+  accountId: z.string().uuid().optional(),
+  /** The customer (receipt) or supplier (payment) this line settles. */
+  partyId: z.string().uuid().nullish(),
   amount: Amount,
   description: z.string().trim().max(300).nullish(),
   costCenterId: z.string().uuid().nullish(),
-});
+}).refine((l) => !!l.accountId || !!l.partyId, { message: 'Choose an account or a customer/supplier', path: ['accountId'] });
 export type VoucherLineInput = z.infer<typeof VoucherLineInput>;
 
 export const VoucherInput = z
   .object({
     bookId: z.string().uuid().optional(),
+    /** The branch whose cash or bank this is. Default: the company's head office. */
+    branchId: z.string().uuid().optional(),
     kind: z.enum(VOUCHER_KINDS),
     mode: z.enum(VOUCHER_MODES),
     date: IsoDate,

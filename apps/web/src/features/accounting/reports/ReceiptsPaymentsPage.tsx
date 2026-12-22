@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { type ReceiptsPaymentsResult, type RpGroup, type RpView, rpContinuous, rpSplitTable } from '@erp/accounting-contracts';
 import { Button, Card, DataToolbar, EmptyState, ErrorState, Field, ListSkeleton, PageHeader, Select } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { type Book, downloadReceiptsPaymentsCsv, type RpParams, useAccounts, useCostCenters, useReceiptsPayments } from '../api';
+import { type Book, downloadReceiptsPaymentsCsv, type RpParams, useAccounts, useAcScope, useCostCenters, useReceiptsPayments } from '../api';
 import { groupUrl, ledgerUrl } from '../drill';
 import { DateInput, fmtDate, Letterhead, money, WithBook } from '../shared';
 
@@ -46,6 +46,7 @@ function RP({ book }: { book: Book }) {
   const moneyAccounts = (money$.data ?? []).filter((a) => !a.isGroup && (a.subtype === 'cash' || a.subtype === 'bank'));
   const p: RpParams = scope === 'all' || scope === 'cash' || scope === 'bank' ? { from, to, mode: scope, costCenterId } : { from, to, mode: 'all', accountIds: [scope], costCenterId };
   const q = useReceiptsPayments(p);
+  const acScope = useAcScope();
 
   const set = (patch: Record<string, string | undefined>) => {
     const n = new URLSearchParams(params);
@@ -69,7 +70,7 @@ function RP({ book }: { book: Book }) {
         description={`${fmtDate(from)} to ${fmtDate(to)} · ${scopeLabel}${ccName ? ` · ${ccName}` : ''} · ${book.baseCurrency}`}
         actions={q.data && (
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => void downloadReceiptsPaymentsCsv(p, view)}><Download /> Excel (CSV)</Button>
+            <Button variant="outline" onClick={() => void downloadReceiptsPaymentsCsv(p, view, acScope)}><Download /> Excel (CSV)</Button>
             <Button variant="outline" className="hidden sm:inline-flex" onClick={() => window.print()}><Printer /> Print</Button>
           </div>
         )}

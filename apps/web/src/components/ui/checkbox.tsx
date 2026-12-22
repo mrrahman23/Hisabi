@@ -8,7 +8,7 @@ export const Checkbox = forwardRef<HTMLButtonElement, C.CheckboxProps>(({ classN
   <C.Root
     ref={ref}
     className={cn(
-      'peer inline-flex size-5 shrink-0 items-center align-middle justify-center rounded border border-muted-foreground/50 bg-card disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/70 data-[state=indeterminate]:text-primary-foreground',
+      'peer inline-flex size-5 shrink-0 items-center align-middle justify-center rounded-[6px] border border-input bg-card disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/70 data-[state=indeterminate]:text-primary-foreground',
       className,
     )}
     {...props}

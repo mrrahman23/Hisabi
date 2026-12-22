@@ -11,6 +11,7 @@ import {
 import { formatDate } from '@/lib/utils';
 import { useAddAssignment, useCatalog, useRemoveAssignment, useRoles, useUpdateUser, useUser, useUserAccess } from '../api';
 import { StatusBadge } from './UsersPage';
+import { type ScopeType, scopeName, scopeOptions, useOrgTree } from '@/features/org/api';
 
 export function UserDetailPage() {
   const { id = '' } = useParams();
@@ -70,6 +71,7 @@ const scopeLabel = (t: string) => SCOPES.find((s) => s.value === t)?.label ?? t;
 function AssignmentsCard({ userId, assignments }: { userId: string; assignments: { id: string; roleName: string; scopeType: string; scopeId: string | null; validFrom: string | null; validTo: string | null }[] }) {
   const remove = useRemoveAssignment(userId);
   const canManage = useCan('iam.assignment:manage');
+  const tree = useOrgTree();
   return (
     <Card>
       <CardHeader
@@ -86,7 +88,7 @@ function AssignmentsCard({ userId, assignments }: { userId: string; assignments:
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{a.roleName}</div>
                 <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                  <span>{scopeLabel(a.scopeType)}{a.scopeId && <span className="font-mono"> {a.scopeId.slice(0, 8)}…</span>}</span>
+                  <span>{a.scopeType === 'tenant' ? scopeLabel(a.scopeType) : <>At {scopeName(tree.data, a.scopeId ?? '') ?? <span className="font-mono">{a.scopeId?.slice(0, 8)}…</span>}</>}</span>
                   {(a.validFrom || a.validTo) && <span>{formatDate(a.validFrom)} → {formatDate(a.validTo)}</span>}
                 </div>
               </div>
@@ -115,6 +117,7 @@ function AssignRoleDialog({ userId }: { userId: string }) {
     defaultValues: { scopeType: 'tenant', roleId: '' },
   });
   const scopeType = watch('scopeType');
+  const tree = useOrgTree();
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <Button size="sm" onClick={() => setOpen(true)}><Plus /> Assign role</Button>
@@ -141,8 +144,13 @@ function AssignRoleDialog({ userId }: { userId: string }) {
             <Controller control={control} name="scopeType" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={SCOPES} />} />
           </Field>
           {scopeType !== 'tenant' && (
-            <Field label={`${scopeLabel(scopeType ?? '')} ID`} error={errors.scopeId?.message} hint="Picker arrives with the organization module; paste the ID for now." required>
-              <Input {...register('scopeId')} placeholder="UUID" className="font-mono" />
+            <Field label={scopeLabel(scopeType ?? '')} error={errors.scopeId?.message} required
+              hint={tree.data ? 'The role works only for documents and stock in this place.' : 'You need access to Organization to pick from a list; paste the ID instead.'}>
+              {tree.data ? (
+                <Controller control={control} name="scopeId" render={({ field }) => (
+                  <Select value={field.value ?? ''} onValueChange={field.onChange} placeholder="Choose…" options={scopeOptions(tree.data, scopeType as ScopeType)} />
+                )} />
+              ) : <Input {...register('scopeId')} placeholder="UUID" className="font-mono" />}
             </Field>
           )}
           <div className="grid grid-cols-2 gap-3">

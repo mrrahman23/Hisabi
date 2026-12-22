@@ -1,16 +1,18 @@
 import * as Popover from '@radix-ui/react-popover';
+import { CountUp } from '@/components/CountUp';
 import { Command } from 'cmdk';
-import { BookPlus, Check, ChevronsUpDown } from 'lucide-react';
+import { AlertTriangle, BookPlus, Check, ChevronsUpDown, MapPin } from 'lucide-react';
+import { Link } from 'react-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import type { JournalStatus } from '@erp/accounting-contracts';
 import type Decimal from 'decimal.js';
 import { type BookSettings, DEBIT_NORMAL, isRestricted, SetupInput } from '@erp/accounting-contracts';
-import { Can } from '@/auth/session';
+import { Can, useCan } from '@/auth/session';
 import { Badge, Button, Card, CardBody, EmptyState, ErrorState, Field, Input, ListSkeleton, PageHeader, Select } from '@/components/ui';
 import { useZodForm } from '@/components/ui';
 import { formatMoney, toDecimal } from '@/lib/money';
 import { cn } from '@/lib/utils';
-import { type Account, type Book, useBook, useSetup } from './api';
+import { type Account, type Book, useBook, useBooks, useSetup, useUnposted } from './api';
 
 /* ---------- formatting ---------- */
 
@@ -134,13 +136,46 @@ function rankAccount(value: string, search: string): number {
 
 /* ---------- book gate & setup ---------- */
 
-/** Renders children with the default book, or the setup screen when accounting is not set up. */
+/**
+ * Renders children with the book of the place the user works in (see the top-bar switcher), or the
+ * setup screen when accounting is not set up. A line on top says which company and branch is shown.
+ */
 export function WithBook({ children }: { children: (book: Book) => ReactNode }) {
   const q = useBook();
   if (q.isPending) return <Card><ListSkeleton /></Card>;
   if (q.isError) return <Card><ErrorState error={q.error} onRetry={() => void q.refetch()} /></Card>;
   if (!q.book) return <SetupScreen />;
-  return <>{children(q.book)}</>;
+  return <><ScopeLine book={q.book} branchName={q.branch?.name} />{children(q.book)}</>;
+}
+
+/** Which books and branch the page shows. Only when there is a choice (several companies or branches). */
+function ScopeLine({ book, branchName }: { book: Book; branchName: string | undefined }) {
+  const books = useBooks();
+  const several = (books.data?.length ?? 0) > 1;
+  if (!several && book.branches.length < 2) return null;
+  const named = (n: string) => (/branch/i.test(n) ? n : `${n} branch`);
+  const where = branchName ? named(branchName) : book.allBranches ? 'All branches' : book.branches.length === 1 ? named(book.branches[0]!.name) : 'Your branches';
+  return (
+    <p className="-mt-2 mb-3 flex items-center gap-1.5 text-xs text-muted-foreground print:mt-0">
+      <MapPin className="size-3.5" /> {several && <><span className="font-medium text-foreground">{book.companyName ?? book.name}</span> ·</>} {where}
+    </p>
+  );
+}
+
+/** The branch a new entry goes to: the one being worked in, else the user's only branch, else the head office. */
+export function useEntryBranch(book: Book, initial?: string | null) {
+  const { branch } = useBook();
+  return useState<string | undefined>(initial ?? branch?.id ?? book.branches[0]?.id);
+}
+
+/** Branch picker for entry forms; hidden when the user has a single branch. */
+export function BranchField({ book, value, onChange }: { book: Book; value: string | undefined; onChange: (id: string) => void }) {
+  if (book.branches.length < 2) return null;
+  return (
+    <Field label="Branch" required hint="Whose cash, sales or costs these are">
+      <Select value={value ?? ''} onValueChange={onChange} options={book.branches.filter((b) => b.isActive || b.id === value).map((b) => ({ value: b.id, label: b.name }))} />
+    </Field>
+  );
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -197,9 +232,9 @@ function SetupScreen() {
 
 export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'success' | 'danger' }) {
   return (
-    <div className="min-w-0 rounded-xl border bg-card p-4">
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className={cn('mt-1 truncate text-xl font-semibold tabular sm:text-2xl', tone === 'success' && 'text-success', tone === 'danger' && 'text-destructive')}>{value}</div>
+    <div data-enter="item" className="h-full min-w-0 rounded-card border bg-card p-4 shadow-card sm:px-5">
+      <div className="text-sm font-semibold text-muted-foreground">{label}</div>
+      <div className={cn('mt-1.5 truncate text-xl font-semibold tracking-[-0.02em] tabular sm:text-[22px]', tone === 'success' && 'text-success', tone === 'danger' && 'text-destructive')}>{typeof value === 'string' || typeof value === 'number' ? <CountUp text={String(value)} /> : value}</div>
       {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
@@ -253,4 +288,18 @@ export function balanceLimit(settings: Pick<BookSettings, 'showBalances' | 'nega
   if (!showsBalance(settings, a)) return { blocked, text: 'more than this account allows' };
   const room = balance.plus(limit);
   return { blocked, text: `at most ${money((room.isNegative() ? toDecimal(0) : room).toFixed(2))} allowed` };
+}
+
+/** A line when stock documents are waiting to be booked. */
+export function UnpostedNotice() {
+  const can = useCan('accounting.journal:read');
+  const q = useUnposted({ status: 'open', limit: 1 }, can);
+  const n = q.data?.total ?? 0;
+  if (!n) return null;
+  return (
+    <Link to="/accounting/unposted" className="mb-3 flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm hover:bg-warning/15">
+      <AlertTriangle className="size-4 shrink-0 text-warning" />
+      <span><span className="font-medium">{n} stock document{n === 1 ? ' was' : 's were'} not booked.</span> See why and book again →</span>
+    </Link>
+  );
 }

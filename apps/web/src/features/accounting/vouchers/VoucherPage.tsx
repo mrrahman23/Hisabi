@@ -10,14 +10,15 @@ import { Button, Card, CardBody, Dialog, DialogContent, Field, Input, Kbd, Label
 import { sumMoney, toDecimal } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type Book, type Journal, useAccounts, useCostCenters, useCreateVoucher, useJournal, useJournals } from '../api';
-import { AccountPicker, balanceLimit, DateInput, drCr, fmtDate, money, showsBalance, WithBook } from '../shared';
+import { PartyPicker } from '@/features/parties/PartyPicker';
+import { AccountPicker, balanceLimit, BranchField, DateInput, drCr, fmtDate, money, showsBalance, useEntryBranch, WithBook } from '../shared';
 import type Decimal from 'decimal.js';
 import { amountInWords, voucherTitle } from '../words';
 
 const AMOUNT = /^\d{0,15}(\.\d{0,4})?$/;
 const NONE = '__none';
 
-interface Line { key: string; groupId?: string; accountId?: string; amount: string; description: string; costCenterId?: string; auto?: boolean }
+interface Line { key: string; groupId?: string; accountId?: string; partyId?: string; amount: string; description: string; costCenterId?: string; auto?: boolean }
 const blank = (auto = false): Line => ({ key: crypto.randomUUID(), amount: '', description: '', auto });
 
 export function VoucherPage() {
@@ -35,10 +36,16 @@ function Voucher({ book, kind }: { book: Book; kind: VoucherKind }) {
   const { canOnDoc } = useSession();
 
   const accounts = useAccounts({ balancesAsOf: book.today });
+  /** Receivable lines name a customer, payable lines a supplier. */
+  const partyKindOf = (id?: string) => {
+    const st = id ? accounts.data?.find((a) => a.id === id)?.subtype : undefined;
+    return st === 'receivable' ? 'customer' as const : st === 'payable' ? 'supplier' as const : null;
+  };
   const costCenters = useCostCenters(canCC);
   const create = useCreateVoucher();
 
   const [date, setDate] = useState(book.today);
+  const [branchId, setBranchId] = useEntryBranch(book);
   const [cashAccountId, setCashAccountId] = useState<string>();
   const [reference, setReference] = useState('');
   const [costCenterId, setCostCenterId] = useState<string>();
@@ -160,7 +167,7 @@ function Voucher({ book, kind }: { book: Book; kind: VoucherKind }) {
     if (cashAcc) setCashAccountId(cashAcc.id);
     setCostCenterId(cashLine?.costCenterId ?? undefined);
     setLines(usable.length
-      ? usable.map((l) => ({ ...blank(), accountId: l.accountId, amount: withAmounts ? toDecimal(pay ? l.debit : l.credit).toFixed(2) : '', description: l.description ?? '', costCenterId: l.costCenterId && l.costCenterId !== cashLine?.costCenterId ? l.costCenterId : undefined }))
+      ? usable.map((l) => ({ ...blank(), accountId: l.accountId, partyId: l.partyId ?? undefined, amount: withAmounts ? toDecimal(pay ? l.debit : l.credit).toFixed(2) : '', description: l.description ?? '', costCenterId: l.costCenterId && l.costCenterId !== cashLine?.costCenterId ? l.costCenterId : undefined }))
       : [blank(true)]);
     setVoucherAmount('');
     if (discountLine && withAmounts) { setShowDiscount(true); setDiscountAccountId(discountLine.accountId); setDiscountAmount(amt(discountLine).toFixed(2)); }
@@ -181,8 +188,8 @@ function Voucher({ book, kind }: { book: Book; kind: VoucherKind }) {
     setError(null);
     const used = lines.filter((l) => l.accountId || (!l.auto && l.amount));
     const parsed = VoucherInput.safeParse({
-      kind, mode, date, cashAccountId, reference: reference || null, narration: narrationValue, costCenterId: costCenterId ?? null, post,
-      lines: used.map((l) => ({ accountId: l.accountId ?? '', amount: l.amount, description: l.description || null, costCenterId: l.costCenterId ?? null })),
+      kind, mode, date, branchId, cashAccountId, reference: reference || null, narration: narrationValue, costCenterId: costCenterId ?? null, post,
+      lines: used.map((l) => ({ accountId: l.accountId ?? '', ...(l.partyId ? { partyId: l.partyId } : {}), amount: l.amount, description: l.description || null, costCenterId: l.costCenterId ?? null })),
       ...(showDiscount && discountAmount ? { discountAccountId: discountAccountId ?? null, discountAmount } : {}),
     });
     if (!parsed.success) {
@@ -292,6 +299,7 @@ function Voucher({ book, kind }: { book: Book; kind: VoucherKind }) {
               {cashLimit && <p className="text-xs text-destructive">{cashLimit.text}{cashLimit.blocked && ': posting is blocked'}</p>}
             </div>
             <Field label="Date" required><DateInput id="voucher-date" value={date} onChange={setDate} className="sm:w-full" /></Field>
+            <BranchField book={book} value={branchId} onChange={setBranchId} />
             <Field label={mode === 'bank' ? 'Cheque / transfer no.' : 'Reference'}><Input ref={referenceRef} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} placeholder="Optional" /></Field>
             <div data-tour="v-amount"><Field label={pay ? 'Payment amount' : 'Amount received'}>
               <AmountInput ref={amountRef} className="text-right font-medium tabular" placeholder="0.00" title="Optional: the lines then fill in the remainder for you" value={voucherAmount} onValueChange={setVoucherAmount} />
@@ -351,7 +359,10 @@ function Voucher({ book, kind }: { book: Book; kind: VoucherKind }) {
                     />
                   )}
                   <div className="order-1 col-span-2 min-w-0 md:order-none md:col-span-1">
-                    <AccountPicker id={`line-${l.key}`} className={cell} accounts={particulars(l.groupId)} value={l.accountId} onChange={(id) => setLine(l.key, { accountId: id })} placeholder="Choose particular…" invalid={!!lim?.blocked} />
+                    <AccountPicker id={`line-${l.key}`} className={cell} accounts={particulars(l.groupId)} value={l.accountId} onChange={(id) => setLine(l.key, { accountId: id, partyId: partyKindOf(id) ? l.partyId : undefined })} placeholder="Choose particular…" invalid={!!lim?.blocked} />
+                    {partyKindOf(l.accountId) && (
+                      <PartyPicker id={`party-${l.key}`} className={cn(cell, 'mt-1')} kind={partyKindOf(l.accountId)!} value={l.partyId} onChange={(id) => setLine(l.key, { partyId: id ?? undefined })} placeholder={partyKindOf(l.accountId) === 'customer' ? 'Customer (optional)…' : 'Supplier (optional)…'} />
+                    )}
                     {(shown || lim) && (
                       <div className="flex flex-wrap gap-1.5 px-3 pt-0.5 text-[11px] leading-4">
                         {shown && <span className="text-muted-foreground">Bal. <span className="tabular">{drCr(acc)}</span></span>}

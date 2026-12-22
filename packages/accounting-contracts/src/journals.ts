@@ -3,7 +3,8 @@ import { Amount, IsoDate, JOURNAL_STATUSES, JOURNAL_TYPES } from './common.js';
 
 export const JournalLineInput = z
   .object({
-    accountId: z.string().uuid(),
+    /** May be left out on a customer or supplier line: the party group's control account is used. */
+    accountId: z.string().uuid().optional(),
     debit: Amount.optional(),
     credit: Amount.optional(),
     description: z.string().trim().max(300).nullish(),
@@ -15,11 +16,14 @@ export const JournalLineInput = z
     const d = Number(l.debit ?? 0);
     const c = Number(l.credit ?? 0);
     return (d > 0) !== (c > 0);
-  }, 'Each line needs either a debit or a credit amount (not both)');
+  }, 'Each line needs either a debit or a credit amount (not both)')
+  .refine((l) => !!l.accountId || !!l.partyId, { message: 'Choose an account or a customer/supplier', path: ['accountId'] });
 export type JournalLineInput = z.infer<typeof JournalLineInput>;
 
 export const JournalInput = z.object({
   bookId: z.string().uuid().optional(),
+  /** The branch the entry belongs to; lines without their own branch take it. Default: the company's head office. */
+  branchId: z.string().uuid().optional(),
   journalType: z.enum(JOURNAL_TYPES).default('general'),
   date: IsoDate,
   memo: z.string().trim().max(500).default(''),
@@ -44,6 +48,8 @@ export type ReverseJournalInput = z.infer<typeof ReverseJournalInput>;
 
 export const JournalListQuery = z.object({
   bookId: z.string().uuid().optional(),
+  /** Journals with lines in this branch. */
+  branchId: z.string().uuid().optional(),
   status: z.enum(JOURNAL_STATUSES).optional(),
   journalType: z.enum(JOURNAL_TYPES).optional(),
   /** Number series, e.g. CP for cash payment vouchers. */

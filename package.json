@@ -20,7 +20,9 @@
     "dev:token": "node --env-file-if-exists=.env scripts/dev-token.mjs",
     "start": "node --env-file-if-exists=.env apps/api/dist/main.js",
     "dev": "tsc -b && node --env-file-if-exists=.env --watch apps/api/dist/main.js",
-    "smoke": "node --env-file-if-exists=.env scripts/smoke.mjs"
+    "smoke": "node --env-file-if-exists=.env scripts/smoke.mjs",
+    "demo": "node --env-file-if-exists=.env scripts/demo.mjs",
+    "demo:shop": "node --env-file-if-exists=.env scripts/demo-shop.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

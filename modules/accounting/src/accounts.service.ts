@@ -1,9 +1,11 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
+import type { AppAbility } from '@erp/authz';
 import { DATABASE, type Db, newId, type RequestContext, type Tx } from '@erp/platform';
 import { type CreateAccountInput, type CreateCostCenterInput, DEBIT_NORMAL, type UpdateAccountInput } from '@erp/accounting-contracts';
 import { BooksService } from './books.service.js';
+import { BranchesService } from './branches.service.js';
 import { accounts, costCenters, journalLines } from './db/schema.js';
 
 type AccountRow = typeof accounts.$inferSelect;
@@ -18,6 +20,7 @@ export class AccountsService {
   constructor(
     @Inject(DATABASE) private readonly db: Db,
     private readonly books: BooksService,
+    private readonly branches: BranchesService,
   ) {}
 
   /**
@@ -25,9 +28,10 @@ export class AccountsService {
    * With `balancesAsOf`, each account carries its closing balance in its natural sign
    * (assets/expenses debit-positive, others credit-positive), groups rolled up.
    */
-  list(ctx: RequestContext, opts: { bookId?: string; includeInactive?: boolean; balancesAsOf?: string }) {
+  list(ctx: RequestContext, ability: AppAbility, opts: { bookId?: string; branchId?: string; includeInactive?: boolean; balancesAsOf?: string }) {
     return this.db.withTenant(ctx, async (tx) => {
       const book = await this.books.resolve(tx, opts.bookId);
+      const branchIds = await this.branches.scope(ctx, ability, 'accounting.account:read', book, opts.branchId);
       const conds = [eq(accounts.bookId, book.id)];
       if (!opts.includeInactive) conds.push(eq(accounts.isActive, true));
       const rows = await tx.select().from(accounts).where(and(...conds)).orderBy(asc(accounts.code));
@@ -37,6 +41,7 @@ export class AccountsService {
         select l.account_id, sum(l.debit - l.credit) as net
           from accounting.journal_lines l join accounting.journals j on j.id = l.journal_id
          where j.book_id = ${book.id} and j.status in ('posted', 'reversed') and j.date <= ${opts.balancesAsOf}
+           and ${BranchesService.filter('l', branchIds)}
          group by l.account_id`);
       const net = new Map(bal.rows.map((r) => [r.account_id, new Decimal(r.net)]));
       return rows.map((a) => {

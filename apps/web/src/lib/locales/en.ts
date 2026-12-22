@@ -4,6 +4,7 @@ export const en = {
   'nav.approvals': 'Approvals',
   'nav.administration': 'Administration',
   'nav.accounting': 'Accounting',
+  'nav.organization': 'Organization',
   'nav.users': 'Users',
   'nav.roles': 'Roles',
   'nav.policies': 'Access policies',

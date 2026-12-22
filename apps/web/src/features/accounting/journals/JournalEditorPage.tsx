@@ -1,7 +1,7 @@
-import { AlertTriangle, CheckCircle2, Compass, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, Compass, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ACCOUNT_KIND_LABELS, accountKind, allowedOn, JOURNAL_TYPES, JournalInput, type JournalType, kindList } from '@erp/accounting-contracts';
+import { ACCOUNT_KIND_LABELS, accountKind, allowedOn, INTER_BRANCH_NOTE, JOURNAL_TYPES, JournalInput, type JournalType, kindList } from '@erp/accounting-contracts';
 import { useCan, useSession } from '@/auth/session';
 import { GLOBAL_SHORTCUTS, RightTray } from '@/components/layout/tray';
 import { type TourStep, useTour } from '@/components/tour';
@@ -9,11 +9,14 @@ import { Button, Card, CardBody, ErrorState, Field, Input, Kbd, ListSkeleton, Pa
 import { sumMoney, toDecimal } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { type Account, type Book, type Journal, useAccounts, useCreateJournal, useJournal, usePostJournal, useUpdateJournal } from '../api';
-import { AccountPicker, balanceLimit, DateInput, drCr, JOURNAL_TYPE_LABELS, money, showsBalance, WithBook } from '../shared';
+import { AccountPicker, balanceLimit, BranchField, DateInput, drCr, JOURNAL_TYPE_LABELS, money, showsBalance, useEntryBranch, WithBook } from '../shared';
 import type Decimal from 'decimal.js';
+import { PartyPicker } from '@/features/parties/PartyPicker';
 
 /** `auto` lines carry the remaining difference and keep tracking it until the user types an amount. */
-interface Line { key: string; accountId?: string; debit: string; credit: string; description: string; auto?: boolean }
+/** `branchId` is set only when the line belongs to a branch other than the entry's. */
+/** `partyId` names the customer or supplier on a receivable/payable line. */
+interface Line { key: string; accountId?: string; partyId?: string; debit: string; credit: string; description: string; auto?: boolean; branchId?: string }
 const blank = (auto = false): Line => ({ key: crypto.randomUUID(), debit: '', credit: '', description: '', auto });
 const isEmpty = (l: Line) => !l.debit && !l.credit;
 
@@ -92,6 +95,11 @@ function splitCash(lines: Line[], t: JournalType): { cashAccountId?: string | un
 function Editor({ book, journal }: { book: Book; journal?: Journal }) {
   const navigate = useNavigate();
   const accounts = useAccounts({ balancesAsOf: book.today });
+  /** Receivable lines name a customer, payable lines a supplier. */
+  const partyKindOf = (id?: string) => {
+    const st = id ? accounts.data?.find((a) => a.id === id)?.subtype : undefined;
+    return st === 'receivable' ? 'customer' as const : st === 'payable' ? 'supplier' as const : null;
+  };
   const settings = book.settings;
   const create = useCreateJournal();
   const update = useUpdateJournal(journal?.id ?? '');
@@ -100,14 +108,19 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
   const { canOnDoc } = useSession();
 
   const initial = useMemo(() => {
+    const ib = settings.defaults.interBranchAccountId;
     const plain: Line[] = journal
-      ? journal.lines.map((l) => ({ key: l.id, accountId: l.accountId, debit: toDecimal(l.debit).isZero() ? '' : l.debit, credit: toDecimal(l.credit).isZero() ? '' : l.credit, description: l.description ?? '' }))
+      ? journal.lines
+        // inter-branch balancing lines are worked out again by the server
+        .filter((l) => !(l.accountId === ib && l.description === INTER_BRANCH_NOTE))
+        .map((l) => ({ key: l.id, accountId: l.accountId, partyId: l.partyId ?? undefined, debit: toDecimal(l.debit).isZero() ? '' : l.debit, credit: toDecimal(l.credit).isZero() ? '' : l.credit, description: l.description ?? '', branchId: l.branchId && l.branchId !== journal.branchId ? l.branchId : undefined }))
       : [blank(), blank(true)];
     const sp = journal ? splitCash(plain, journal.journalType) : null;
     return sp ? { lines: sp.rest, cashAccountId: sp.cashAccountId, grid: false } : { lines: plain, cashAccountId: undefined, grid: !!journal && !!cashSideOf(journal.journalType) };
-  }, [journal]);
+  }, [journal, settings]);
 
   const [date, setDate] = useState(journal?.date ?? book.today);
+  const [branchId, setBranchId] = useEntryBranch(book, journal?.branchId);
   const [journalType, setJournalType] = useState<JournalType>(journal?.journalType ?? 'general');
   const [memo, setMemo] = useState(journal?.memo ?? '');
   const [reference, setReference] = useState(journal?.reference ?? '');
@@ -116,6 +129,11 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
   /** A receipt/payment that does not fit the one-cash-line layout keeps the debit/credit grid. */
   const [forceGrid, setForceGrid] = useState(initial.grid);
   const [error, setError] = useState<string | null>(null);
+  const multiBranch = book.branches.length > 1;
+  /** Per-line branches stay hidden until asked for (or the entry already uses them). */
+  const [lineBranches, setLineBranches] = useState(() => initial.lines.some((l) => l.branchId));
+  const branchOptions = useMemo(() => book.branches.filter((b) => b.isActive || b.id === branchId).map((b) => ({ value: b.id, label: b.name })), [book.branches, branchId]);
+  const branchName = (id?: string) => book.branches.find((b) => b.id === id)?.name ?? 'Entry branch';
   useEffect(() => setError(null), [lines, date, cashAccountId]);
   const memoRef = useRef<HTMLTextAreaElement>(null);
   const referenceRef = useRef<HTMLInputElement>(null);
@@ -142,9 +160,10 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
   /** Choosing an account on a line without amounts makes it carry the remaining difference. */
   const chooseAccount = (key: string, accountId: string) =>
     edit((ls) => {
-      if (cashSide) return ls.map((l) => (l.key !== key ? l : { ...l, accountId }));
+      const partyId = (l: Line) => (partyKindOf(accountId) ? l.partyId : undefined);
+      if (cashSide) return ls.map((l) => (l.key !== key ? l : { ...l, accountId, partyId: partyId(l) }));
       const hasAuto = ls.some((l) => l.auto && l.key !== key);
-      return ls.map((l) => (l.key !== key ? l : { ...l, accountId, auto: l.auto || (isEmpty(l) && !hasAuto) }));
+      return ls.map((l) => (l.key !== key ? l : { ...l, accountId, partyId: partyId(l), auto: l.auto || (isEmpty(l) && !hasAuto) }));
     });
   /** A new line takes over balancing from the previous auto line (whose amount is then kept). */
   const addLine = (focus = false) => {
@@ -188,15 +207,35 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
     setLines(rebalance(base.map((l, i) => ({ ...l, auto: i === base.length - 1 && isEmpty(l) }))));
   };
 
+  const showLineBranch = multiBranch && lineBranches;
+  /** Lines without their own branch follow the entry's (`branchId`); the cash line always does. */
+  const spanned = [...new Set(allLines.filter((l) => l.accountId || l.debit || l.credit).map((l) => l.branchId ?? branchId).filter((b): b is string => !!b))];
+  const spansBranches = showLineBranch && spanned.length > 1;
+  const lineBranchSelect = (l: Line, i: number) => (
+    <Select
+      value={l.branchId ?? branchId ?? ''}
+      onValueChange={(b) => setLine(l.key, { branchId: b === branchId ? undefined : b })}
+      options={branchOptions}
+      aria-label={`Line ${i + 1} branch`}
+      className={cn(l.branchId && l.branchId !== branchId && 'border-primary/60')}
+    />
+  );
+  const branchToggle = multiBranch && !lines.some((l) => l.branchId && l.branchId !== branchId) ? (
+    <Button variant="ghost" size="sm" onClick={() => setLineBranches((v) => !v)} aria-pressed={lineBranches}>
+      <Building2 /> {lineBranches ? 'Hide line branches' : 'Lines in other branches'}
+    </Button>
+  ) : null;
+
   const body = {
-    date, journalType, memo, reference: reference || null,
+    date, journalType, memo, reference: reference || null, branchId,
     lines: allLines.filter((l) => l.accountId || (!l.auto && (l.debit || l.credit))).map((l) => ({
-      accountId: l.accountId ?? '', ...(l.debit ? { debit: l.debit } : {}), ...(l.credit ? { credit: l.credit } : {}), description: l.description || null,
+      accountId: l.accountId ?? '', ...(l.partyId ? { partyId: l.partyId } : {}), ...(l.debit ? { debit: l.debit } : {}), ...(l.credit ? { credit: l.credit } : {}), description: l.description || null,
+      ...(l.branchId && l.branchId !== branchId ? { branchId: l.branchId } : {}),
     })),
   };
 
   // mirrors the server's rule check so users see limits before they press "Post"
-  const postAllowed = canPost && canOnDoc('accounting.journal:post', { amount: totalDr.toNumber(), date, journal_type: journalType, branch_id: null });
+  const postAllowed = canPost && canOnDoc('accounting.journal:post', { amount: totalDr.toNumber(), date, journal_type: journalType, company_id: book.companyId, branch_id: branchId ?? null });
 
   const save = async (post: boolean) => {
     if (cashSide && !cashAccountId) { setError(`Choose the ${cashSide === 'debit' ? 'cash or bank account the money was received into' : 'cash or bank account the money was paid from'}.`); return; }
@@ -242,6 +281,14 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
   const accs = accounts.data ?? [];
   const byId = new Map(accs.map((a) => [a.id, a]));
   const isMoney = (a: Account) => a.subtype === 'cash' || a.subtype === 'bank';
+  const partyField = (l: Line, i: number) => {
+    const kind = partyKindOf(l.accountId);
+    if (!kind) return null;
+    return (
+      <PartyPicker className="mt-1.5" kind={kind} value={l.partyId} onChange={(id) => setLine(l.key, { partyId: id ?? undefined })}
+        placeholder={`${kind === 'customer' ? 'Customer' : 'Supplier'} (optional)…`} id={`jp-${l.key}-${i}`} />
+    );
+  };
 
   /**
    * Each line is a debit or a credit: from its amount, else from what the entry still needs (a new
@@ -330,6 +377,7 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
         <Card>
           <CardBody className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Date" required><DateInput id="journal-date" value={date} onChange={setDate} className="sm:w-full" /></Field>
+            <BranchField book={book} value={branchId} onChange={setBranchId} />
             <div data-tour="j-type"><Field label="Type" hint="Decides which accounts each side may use">
               <Select value={journalType} onValueChange={(v) => changeType(v as JournalType)} options={JOURNAL_TYPES.filter((t) => t !== 'opening' || !journal).map((t) => ({ value: t, label: JOURNAL_TYPE_LABELS[t] ?? t }))} />
             </Field></div>
@@ -365,6 +413,7 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
                   <th className="w-10 px-3 py-2.5">#</th>
                   <th className="px-2 py-2.5">{cashSide ? (cashSide === 'debit' ? 'Received from / for' : 'Paid to / for') : 'Account'}</th>
                   <th className="px-2 py-2.5">Description</th>
+                  {showLineBranch && <th className="w-40 px-2 py-2.5">Branch</th>}
                   {lineSide ? <th className="w-44 px-2 py-2.5 text-right">{sideWord}</th> : <>
                     <th className="w-40 px-2 py-2.5 text-right">Debit</th>
                     <th className="w-40 px-2 py-2.5 text-right">Credit</th>
@@ -376,8 +425,9 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
                 {lines.map((l, i) => (
                   <tr key={l.key} className="border-b">
                     <td className="px-3 pt-4 align-top text-muted-foreground tabular">{i + 1}</td>
-                    <td className="px-2 py-1.5 align-top"><AccountPicker id={`jl-${l.key}`} accounts={choices(l)} value={l.accountId} onChange={(id) => chooseAccount(l.key, id)} placeholder={sideHint(l)} invalid={!!ruleProblem(l)} />{lineInfo(l)}</td>
+                    <td className="px-2 py-1.5 align-top"><AccountPicker id={`jl-${l.key}`} accounts={choices(l)} value={l.accountId} onChange={(id) => chooseAccount(l.key, id)} placeholder={sideHint(l)} invalid={!!ruleProblem(l)} />{partyField(l, i)}{lineInfo(l)}</td>
                     <td className="px-2 py-1.5 align-top"><Input value={l.description} onChange={(e) => setLine(l.key, { description: e.target.value })} placeholder="Optional" aria-label={`Line ${i + 1} description`} /></td>
+                    {showLineBranch && <td className="px-2 py-1.5 align-top">{lineBranchSelect(l, i)}</td>}
                     {lineSide ? (
                       <td className="px-2 py-1.5 align-top"><Input inputMode="decimal" className="text-right tabular" value={l[lineSide]} onChange={(e) => amountChange(l.key, lineSide, e.target.value)} onKeyDown={enterNext(i)} aria-label={`Line ${i + 1} ${lineSide}`} /></td>
                     ) : <>
@@ -390,7 +440,12 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
               </tbody>
               <tfoot>
                 <tr className="font-semibold">
-                  <td colSpan={3} className="px-3 py-3"><Button variant="outline" size="sm" onClick={() => addLine(true)}><Plus /> Add line</Button></td>
+                  <td colSpan={showLineBranch ? 4 : 3} className="px-3 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => addLine(true)}><Plus /> Add line</Button>
+                      {branchToggle}
+                    </div>
+                  </td>
                   {lineSide ? <td className="px-4 py-3 text-right tabular">{money(cashTotal.toFixed(2))}</td> : <>
                     <td className="px-4 py-3 text-right tabular">{money(totalDr.toFixed(2))}</td>
                     <td className="px-4 py-3 text-right tabular">{money(totalCr.toFixed(2))}</td>
@@ -409,7 +464,7 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
                   <span>Line {i + 1}</span>
                   <Button variant="ghost" size="icon-sm" disabled={lines.length <= minLines} onClick={() => removeLine(l.key)} aria-label={`Remove line ${i + 1}`}><Trash2 /></Button>
                 </div>
-                <div><AccountPicker accounts={choices(l)} value={l.accountId} onChange={(id) => chooseAccount(l.key, id)} placeholder={sideHint(l)} invalid={!!ruleProblem(l)} />{lineInfo(l)}</div>
+                <div><AccountPicker accounts={choices(l)} value={l.accountId} onChange={(id) => chooseAccount(l.key, id)} placeholder={sideHint(l)} invalid={!!ruleProblem(l)} />{partyField(l, i)}{lineInfo(l)}</div>
                 {lineSide ? (
                   <Input inputMode="decimal" placeholder={sideWord} className="text-right tabular" value={l[lineSide]} onChange={(e) => amountChange(l.key, lineSide, e.target.value)} aria-label={`Line ${i + 1} ${lineSide}`} />
                 ) : (
@@ -419,11 +474,18 @@ function Editor({ book, journal }: { book: Book; journal?: Journal }) {
                   </div>
                 )}
                 <Input value={l.description} onChange={(e) => setLine(l.key, { description: e.target.value })} placeholder="Description (optional)" aria-label={`Line ${i + 1} description`} />
+                {showLineBranch && lineBranchSelect(l, i)}
               </li>
             ))}
-            <li className="p-3"><Button variant="outline" className="w-full" onClick={() => addLine()}><Plus /> Add line</Button></li>
+            <li className="space-y-2 p-3"><Button variant="outline" className="w-full" onClick={() => addLine()}><Plus /> Add line</Button>{branchToggle}</li>
           </ul>
 
+          {spansBranches && (
+            <p className="flex items-start gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+              <Building2 className="mt-0.5 size-3.5 shrink-0" />
+              <span>This entry touches {spanned.map(branchName).join(', ')}. On saving, lines on the Inter-branch Current Account are added so each branch's own books balance.</span>
+            </p>
+          )}
           <div className={cn('flex flex-wrap items-center gap-x-6 gap-y-1 border-t px-4 py-3 text-sm', balanced ? 'bg-success/10' : 'bg-warning/15')} aria-live="polite" data-tour="j-balance">
             {balanced ? <CheckCircle2 className="size-4 text-success" /> : <AlertTriangle className="size-4" />}
             <span className="md:hidden">Debit <b className="tabular">{money(totalDr.toFixed(2))}</b></span>

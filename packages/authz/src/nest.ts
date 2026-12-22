@@ -24,8 +24,12 @@ const PERMISSION_KEY = 'erp:permission';
 /** Route needs no authentication (health checks). */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
 
-/** Route requires this permission. Routes WITHOUT this decorator are denied unless marked @Authenticated(). */
-export const RequirePermission = (key: string) => SetMetadata(PERMISSION_KEY, key);
+/**
+ * Route requires this permission (or, given several, any one of them). Routes WITHOUT this decorator
+ * are denied unless marked @Authenticated().
+ */
+export const RequirePermission = (key: string, ...alternatives: string[]) =>
+  SetMetadata(PERMISSION_KEY, alternatives.length ? [key, ...alternatives] : key);
 
 /** Route only needs a logged-in user (e.g. GET /me). */
 export const Authenticated = () => SetMetadata(PERMISSION_KEY, '__authenticated__');
@@ -63,12 +67,13 @@ export class PermissionGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<AuthedRequest>();
     if (!req.auth) throw new UnauthorizedException();
 
-    const required = routeMetadata<string>(PERMISSION_KEY, context);
+    const required = routeMetadata<string | string[]>(PERMISSION_KEY, context);
     if (!required) throw new ForbiddenException('Route has no permission declared');
 
     req.ability = await this.resolver.resolve(req.auth);
     if (required === '__authenticated__') return true;
-    if (!canUse(req.ability, required)) throw new ForbiddenException(`Missing permission ${required}`);
+    const keys = Array.isArray(required) ? required : [required];
+    if (!keys.some((k) => canUse(req.ability!, k))) throw new ForbiddenException(`Missing permission ${keys.join(' or ')}`);
     return true;
   }
 }

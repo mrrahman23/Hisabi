@@ -49,7 +49,8 @@ export const DEFAULT_ACCOUNT_RULES: Record<JournalType, JournalTypeRule> = {
   receipt: { debit: ['cash', 'bank', 'expense'], credit: except('cash', 'bank') },
   contra: { debit: ['cash', 'bank'], credit: ['cash', 'bank'] },
   sales: { debit: ['cash', 'bank', 'receivable', 'expense'], credit: ['income', 'tax'] },
-  purchase: { debit: ['inventory', 'expense', 'fixed_asset', 'tax', 'other_asset'], credit: ['payable', 'cash', 'bank', 'income', 'tax'] },
+  // other_liability: a supplier's bill clears goods received not invoiced (or an accrual)
+  purchase: { debit: ['inventory', 'expense', 'fixed_asset', 'tax', 'other_asset', 'other_liability'], credit: ['payable', 'cash', 'bank', 'income', 'tax'] },
   general: { debit: null, credit: null },
   adjustment: { debit: null, credit: null },
   opening: { debit: null, credit: null },
@@ -63,6 +64,8 @@ const Text = (max: number) => z.string().trim().max(max).default('');
 export const BookSettings = z.object({
   /** Show ledger balances when an account is picked in vouchers and journals. */
   showBalances: z.boolean().default(true),
+  /** Voucher and journal numbers: one series for the book (CP-2026-000001) or one per branch (CP-CTG-2026-000001). */
+  numbering: z.enum(['book', 'branch']).default('book'),
   /** What happens when a manual entry would take a cash or bank account below zero. */
   negativeCash: z.enum(NEGATIVE_CASH).default('warn'),
   /** Prefilled on vouchers. */
@@ -71,7 +74,9 @@ export const BookSettings = z.object({
     bankAccountId: AccountRef,
     discountReceivedAccountId: AccountRef,
     discountAllowedAccountId: AccountRef,
-  }).default({ cashAccountId: null, bankAccountId: null, discountReceivedAccountId: null, discountAllowedAccountId: null }),
+    /** Balances entries between branches; created when first needed. */
+    interBranchAccountId: AccountRef.default(null),
+  }).default({ cashAccountId: null, bankAccountId: null, discountReceivedAccountId: null, discountAllowedAccountId: null, interBranchAccountId: null }),
   /** Letterhead on printed vouchers and reports. Blank fields are left off; a blank name prints the book's name. */
   company: z.object({
     name: Text(120),

@@ -5,7 +5,7 @@ import { Can } from '@/auth/session';
 import { Button, Card, DataToolbar, ErrorState, Field, ListSkeleton, PageHeader } from '@/components/ui';
 import { errorMessage } from '@/lib/api';
 import { toast } from 'sonner';
-import { downloadReportCsv, useReport, useReportList } from '../api';
+import { downloadReportCsv, useAcScope, useReport, useReportList } from '../api';
 import { DateInput, WithBook } from '../shared';
 import { ReportTable } from './ReportTable';
 
@@ -19,6 +19,7 @@ function Viewer() {
   const [params, setParams] = useSearchParams();
   const asOf = params.get('asOf') ?? undefined;
   const q = useReport(code, { asOf });
+  const scope = useAcScope();
   const info = useReportList().data?.find((r) => r.code === code);
   const [downloading, setDownloading] = useState(false);
 
@@ -46,7 +47,7 @@ function Viewer() {
               loading={downloading}
               onClick={async () => {
                 setDownloading(true);
-                try { await downloadReportCsv(code, { asOf }); } catch (e) { toast.error(errorMessage(e)); } finally { setDownloading(false); }
+                try { await downloadReportCsv(code, { asOf }, scope); } catch (e) { toast.error(errorMessage(e)); } finally { setDownloading(false); }
               }}
             >
               <Download /> CSV

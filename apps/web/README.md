@@ -11,7 +11,7 @@ VITE_API_PROXY=http://localhost:3001 npx -y pnpm@12.29.0 --filter @erp/web dev -
 npx -y pnpm@12.29.0 --filter @erp/web build        # tsc --noEmit + vite build + service worker
 ```
 
-In development you sign in with the seeded users on `/login`: Demo Owner, Demo Clerk, or Other Owner from a second tenant.
+In development you sign in with the seeded users on `/login`: Arif Hossain (owner) and Mitu Akter (cashier) of the Shapla Mart demo shop (`pnpm demo:shop`), or the owner of a second, empty organization.
 
 ## Stack
 
@@ -98,6 +98,27 @@ src/
 - **Right tray.** `<RightTray title>` (`components/layout/tray.tsx`) portals page help into a panel beside the page on screens ≥1360px, folds to a rail (remembered), and becomes a right sheet behind a floating button on narrower screens; `?` toggles it. List shortcuts with `ShortcutList` / `Kbd` (`Mod` = Ctrl or ⌘, `Alt` = ⌥ on a Mac).
 - **Reports.** `ReportTable` renders every report-engine result. The builder edits a `ReportDefinition` and previews it through `POST /reports/run`, debounced. The client never computes figures.
 - **Chart colours** are tokens `--series-1/2` in `index.css`. They were validated for colour-blind separation on light and dark surfaces. Charts always have a legend, a hover tooltip and a table view.
+
+## The till (`features/sales/pos`)
+
+- **Outside the shell.** `/pos` and `/pos/:registerId` are top-level routes in `app/router.tsx` with their own gate (`PosGate`): it keeps `/me` in `localStorage` so the till opens offline, and calls the API with `keepSession` so a lapsed sign-in shows "Sign in to send" instead of signing out mid-sale.
+- **On the device** (`db.ts`, IndexedDB `hisabi-pos`): `kv` (register bootstrap, open shift, receipt counters, held bills), `outbox` (ops not yet sent, per user), `receipts` (for reprint).
+- **Sync** (`sync.ts`): a small store read with `useSyncState()`. It sends pending ops in batches of 50 to `POST /v1/sales/sync`, drops what comes back done, marks what is refused, and stops on network or server errors until the next `online` event or 20 s tick. A malformed op that fails the whole batch is found by sending one at a time.
+- **State** (`useTill.ts`): bootstrap (server first, else the device), the shift, the bill and its totals from `priceSale()` (the same function the server uses), hold/recall, and `record()`, which queues a sale, keeps the receipt and takes the stock off the device's catalog.
+- **Printing** (`receipt.ts`): receipts and X/Z reports are 80 mm HTML pages printed from a hidden iframe.
+- To try it offline, use `vite preview` (the dev server has no service worker).
+
+## Purchase screens (`features/purchase`)
+
+- **Orders** (`OrdersPages.tsx`): list with a *still to receive* filter; the editor works out totals with `lineNet`/`lineTax` from `@erp/purchase-contracts`, the same functions as the server. Detail has send, receive (batch, expiry and serials asked only for items tracked that way), close, cancel, print (A4), and the receipts with *send back* for goods not billed yet.
+- **Bills and debit notes** (`BillsPages.tsx`): one editor for both. Goods come from a picker of unbilled receipt lines (or prefilled from `?order=`). Landed cost lines pick receipts from any supplier. VAT, VDS and TDS default from the receipt line and the supplier. A billed rate other than the received one shows how the stock cost will change. A debit note picks billed goods (by default those on the chosen bill) at the billed rate.
+- **VDS & TDS** (`WithholdingPage.tsx`): register with filters, select certificates and record the challan; certificates print from `shared.tsx` (Mushak 6.6 layout for VDS).
+
+## Till layout
+
+- **Browsing**: row one is the categories (All, Popular from this device's receipts, then each category in its colour); row two shows the chosen category's sub-categories when it has any; the rest of the screen is the sellable items, everything under the category or narrowed to the sub-category. An item with sizes or colours opens a picker. Esc clears the search, then the sub-category, then the category. Search and scanning find any item. The bill is on the right; on phones a bar at the bottom shows the count and Pay and opens the bill full screen.
+- Tiles show price, stock left in the selling unit (amber when low, *Out* when none) and how many are already on the bill. Bill lines have a − / + stepper; tapping the name opens price and discount (a line with no price opens by itself). Lines show qty × price; VAT and service charge are added in the totals.
+- Paying: one tap on a cash amount (exact, or the next note up) records it; when paid in full, Enter completes the sale.
 
 ## Known gaps
 

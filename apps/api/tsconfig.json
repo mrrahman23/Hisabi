@@ -11,6 +11,7 @@
     "src/**/*.test.ts"
   ],
   "references": [
+    { "path": "../../modules/purchase" },
     {
       "path": "../../packages/platform"
     },
@@ -22,6 +23,18 @@
     },
     {
       "path": "../../modules/accounting"
+    },
+    {
+      "path": "../../modules/inventory"
+    },
+    {
+      "path": "../../modules/org"
+    },
+    {
+      "path": "../../modules/parties"
+    },
+    {
+      "path": "../../modules/sales"
     }
   ]
 }

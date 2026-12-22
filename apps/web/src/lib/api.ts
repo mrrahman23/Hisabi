@@ -37,6 +37,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Skip the bearer token (login endpoints). */
   anonymous?: boolean;
+  /** On 401 report it instead of signing out (the till keeps selling; it asks to sign in again to send). */
+  keepSession?: boolean;
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
@@ -72,7 +74,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   const body = (data ?? {}) as { message?: string | string[]; issues?: ApiIssue[] };
   const message = Array.isArray(body.message) ? body.message.join(', ') : body.message ?? res.statusText ?? 'Request failed';
   const error = new ApiError(res.status, message, body.issues ?? [], res.headers.get('x-request-id') ?? undefined);
-  if (res.status === 401 && !opts.anonymous) onUnauthorized();
+  if (res.status === 401 && !opts.anonymous && !opts.keepSession) onUnauthorized();
   throw error;
 }
 

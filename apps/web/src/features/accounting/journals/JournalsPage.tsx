@@ -6,7 +6,7 @@ import { Can } from '@/auth/session';
 import { Button, Card, DataTable, DataToolbar, EmptyState, ErrorState, ListSkeleton, PageHeader, Select } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { type JournalHeader, useJournals } from '../api';
-import { DateInput, fmtDate, JOURNAL_TYPE_LABELS, JournalStatusBadge, money, WithBook } from '../shared';
+import { DateInput, fmtDate, JOURNAL_TYPE_LABELS, JournalStatusBadge, money, WithBook, UnpostedNotice } from '../shared';
 
 const PAGE = 50;
 const TABS: { value: JournalStatus | 'all'; label: string }[] = [
@@ -51,6 +51,7 @@ function JournalsList() {
         description="Every accounting entry. Posted journals are final; correct them with a reversal."
         actions={<Can permission="accounting.journal:create"><Button className="hidden md:inline-flex" onClick={() => navigate('/accounting/journals/new')}><Plus /> New journal</Button></Can>}
       />
+      <UnpostedNotice />
       <div className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Status">
         {TABS.map((t) => (
           <button

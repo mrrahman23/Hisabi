@@ -236,9 +236,24 @@ importers:
       '@erp/iam':
         specifier: workspace:*
         version: link:../../modules/iam
+      '@erp/inventory':
+        specifier: workspace:*
+        version: link:../../modules/inventory
+      '@erp/org':
+        specifier: workspace:*
+        version: link:../../modules/org
+      '@erp/parties':
+        specifier: workspace:*
+        version: link:../../modules/parties
       '@erp/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@erp/purchase':
+        specifier: workspace:*
+        version: link:../../modules/purchase
+      '@erp/sales':
+        specifier: workspace:*
+        version: link:../../modules/sales
       '@nestjs/common':
         specifier: ^12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -287,6 +302,21 @@ importers:
       '@erp/iam-contracts':
         specifier: workspace:*
         version: link:../../packages/iam-contracts
+      '@erp/inventory-contracts':
+        specifier: workspace:*
+        version: link:../../packages/inventory-contracts
+      '@erp/org-contracts':
+        specifier: workspace:*
+        version: link:../../packages/org-contracts
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
+      '@erp/purchase-contracts':
+        specifier: workspace:*
+        version: link:../../packages/purchase-contracts
+      '@erp/sales-contracts':
+        specifier: workspace:*
+        version: link:../../packages/sales-contracts
       '@hookform/resolvers':
         specifier: ^7.0.15
         version: 7.0.15(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -399,9 +429,24 @@ importers:
       '@erp/iam-contracts':
         specifier: workspace:*
         version: link:../../packages/iam-contracts
+      '@erp/inventory-contracts':
+        specifier: workspace:*
+        version: link:../../packages/inventory-contracts
+      '@erp/org-contracts':
+        specifier: workspace:*
+        version: link:../../packages/org-contracts
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
       '@erp/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@erp/purchase-contracts':
+        specifier: workspace:*
+        version: link:../../packages/purchase-contracts
+      '@erp/sales-contracts':
+        specifier: workspace:*
+        version: link:../../packages/sales-contracts
       '@nestjs/common':
         specifier: ^12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -457,6 +502,180 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  modules/inventory:
+    dependencies:
+      '@erp/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@erp/inventory-contracts':
+        specifier: workspace:*
+        version: link:../../packages/inventory-contracts
+      '@erp/org-contracts':
+        specifier: workspace:*
+        version: link:../../packages/org-contracts
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  modules/org:
+    dependencies:
+      '@erp/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@erp/org-contracts':
+        specifier: workspace:*
+        version: link:../../packages/org-contracts
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  modules/parties:
+    dependencies:
+      '@erp/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  modules/purchase:
+    dependencies:
+      '@erp/accounting-contracts':
+        specifier: workspace:*
+        version: link:../../packages/accounting-contracts
+      '@erp/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@erp/iam-contracts':
+        specifier: workspace:*
+        version: link:../../packages/iam-contracts
+      '@erp/inventory-contracts':
+        specifier: workspace:*
+        version: link:../../packages/inventory-contracts
+      '@erp/org-contracts':
+        specifier: workspace:*
+        version: link:../../packages/org-contracts
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@erp/purchase-contracts':
+        specifier: workspace:*
+        version: link:../../packages/purchase-contracts
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  modules/sales:
+    dependencies:
+      '@erp/accounting-contracts':
+        specifier: workspace:*
+        version: link:../../packages/accounting-contracts
+      '@erp/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@erp/inventory-contracts':
+        specifier: workspace:*
+        version: link:../../packages/inventory-contracts
+      '@erp/parties-contracts':
+        specifier: workspace:*
+        version: link:../../packages/parties-contracts
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@erp/sales-contracts':
+        specifier: workspace:*
+        version: link:../../packages/sales-contracts
+      '@nestjs/common':
+        specifier: ^12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/accounting-contracts:
     dependencies:
       '@erp/platform':
@@ -492,6 +711,57 @@ importers:
       '@erp/platform':
         specifier: workspace:*
         version: link:../platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/inventory-contracts:
+    dependencies:
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/org-contracts:
+    dependencies:
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/parties-contracts:
+    dependencies:
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../platform
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/purchase-contracts:
+    dependencies:
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../platform
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  packages/sales-contracts:
+    dependencies:
+      '@erp/platform':
+        specifier: workspace:*
+        version: link:../platform
+      decimal.js:
+        specifier: ^10.6.0
+        version: 10.6.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7

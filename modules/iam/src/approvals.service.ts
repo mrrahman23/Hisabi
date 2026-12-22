@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { guard } from '@ucast/mongo2js';
 import { DATABASE, type Db, newId, type RequestContext, type Tx, writeOutbox } from '@erp/platform';
 import {
@@ -13,7 +13,7 @@ import {
 } from '@erp/iam-contracts';
 import { approverRejection, evaluateStep } from './approval-engine.js';
 import { AuditService } from './audit.service.js';
-import { approvalActions, approvalRequests, workflowDefinitions, workflowSteps } from './db/schema.js';
+import { approvalActions, approvalRequests, roles, users, workflowDefinitions, workflowSteps } from './db/schema.js';
 
 type RequestRow = typeof approvalRequests.$inferSelect;
 
@@ -96,8 +96,22 @@ export class ApprovalsService implements ApprovalsApi {
         .orderBy(desc(approvalRequests.createdAt))
         .limit(q.limit)
         .offset(q.offset);
-      return rows.map(({ tenantId: _t, ...r }) => r);
+      const names = await this.names(tx, rows.map((r) => r.requestedBy), []);
+      return rows.map(({ tenantId: _t, ...r }) => ({ ...r, requestedByName: names.get(r.requestedBy) ?? null }));
     });
+  }
+
+  /**
+   * Display names of the people and roles a request mentions. Approvers often cannot read the user list,
+   * so the request carries the names it needs.
+   */
+  private async names(tx: Tx, userIds: string[], roleIds: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const u = [...new Set(userIds)];
+    const r = [...new Set(roleIds)];
+    if (u.length) for (const x of await tx.select({ id: users.id, name: users.displayName }).from(users).where(inArray(users.id, u))) out.set(x.id, x.name);
+    if (r.length) for (const x of await tx.select({ id: roles.id, name: roles.name }).from(roles).where(inArray(roles.id, r))) out.set(x.id, x.name);
+    return out;
   }
 
   get(ctx: RequestContext, id: string) {
@@ -172,8 +186,14 @@ export class ApprovalsService implements ApprovalsApi {
     const steps = await tx.select().from(workflowSteps).where(eq(workflowSteps.definitionId, req.definitionId)).orderBy(asc(workflowSteps.seq));
     const actions = await tx.select().from(approvalActions).where(eq(approvalActions.requestId, id)).orderBy(asc(approvalActions.createdAt));
     const { tenantId: _t, ...request } = req;
+    const names = await this.names(
+      tx,
+      [req.requestedBy, ...actions.map((a) => a.actorId), ...steps.filter((s) => s.approverType === 'user').map((s) => s.approverRef)],
+      steps.filter((s) => s.approverType === 'role').map((s) => s.approverRef),
+    );
     return {
       ...request,
+      names: Object.fromEntries(names),
       steps: steps.map(({ tenantId: _x, definitionId: _y, ...s }) => s),
       actions: actions.map(({ tenantId: _x, ...a }) => a),
     };

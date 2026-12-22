@@ -1,0 +1,30 @@
+{
+  "name": "@erp/parties",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "tags": [
+      "type:module",
+      "module:parties"
+    ]
+  },
+  "dependencies": {
+    "@erp/parties-contracts": "workspace:*",
+    "@erp/authz": "workspace:*",
+    "@erp/platform": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "drizzle-orm": "^0.45.4",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  }
+}

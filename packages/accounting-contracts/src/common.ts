@@ -15,7 +15,7 @@ export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 export const ACCOUNT_SUBTYPES = [
   'cash', 'bank', 'receivable', 'payable', 'inventory', 'fixed_asset', 'accumulated_depreciation',
-  'tax_receivable', 'tax_payable', 'retained_earnings', 'cost_of_sales', 'depreciation', 'income_tax', 'other',
+  'tax_receivable', 'tax_payable', 'retained_earnings', 'cost_of_sales', 'depreciation', 'income_tax', 'inter_branch', 'other',
 ] as const;
 export type AccountSubtype = (typeof ACCOUNT_SUBTYPES)[number];
 
@@ -29,3 +29,8 @@ export type JournalStatus = (typeof JOURNAL_STATUSES)[number];
 export const DEBIT_NORMAL: readonly AccountType[] = ['asset', 'expense'];
 
 export const BookQuery = z.object({ bookId: z.string().uuid().optional() });
+/** A book, narrowed to one branch of its company (omitted: every branch the user may see). */
+export const BranchQuery = BookQuery.extend({ branchId: z.string().uuid().optional() });
+
+/** Description of the lines the server adds on the inter-branch account to keep each branch of an entry balanced. */
+export const INTER_BRANCH_NOTE = 'Inter-branch';

@@ -169,6 +169,7 @@ export type RpView = (typeof RP_VIEWS)[number];
 
 export const ReceiptsPaymentsQuery = z.object({
   bookId: z.string().uuid().optional(),
+  branchId: z.string().uuid().optional(),
   from: IsoDate,
   to: IsoDate,
   /** Which money accounts count as "cash": all cash and bank accounts, only cash, only bank, or picked ones. */
