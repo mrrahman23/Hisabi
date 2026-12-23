@@ -10,6 +10,9 @@ Modules talk only through `*_API` contracts (INVENTORY_API, PARTIES_API, …), n
 2. API: `npm run dev` at the repo root (background) on :3000. Running `npx tsc -b` at the root rebuilds dist, and node --watch restarts the API.
 3. Web: the user runs Vite on :5173; don't start it. Sign in by clicking "Nusrat Jahan" (Owner) on the login page.
 
+## Deploy
+cPanel guide: `deploy/cpanel/README.md`. With `WEB_DIST` set, the API also serves the built web app (one Node app). `scripts/migrate.mjs` accepts `APP_ROLE` and `MIGRATIONS_SCHEMA` for hosts that prefix user names.
+
 ## Checks
 - Web types: `cd apps/web && npx tsc -p tsconfig.json --noEmit`
 - API and modules: `npx tsc -b` at the root
