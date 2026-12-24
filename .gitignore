@@ -5,3 +5,4 @@ dist/
 .nx/
 coverage/
 .DS_Store
+deploy/cpanel/out/

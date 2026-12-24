@@ -11,8 +11,7 @@ Modules talk only through `*_API` contracts (INVENTORY_API, PARTIES_API, …), n
 3. Web: the user runs Vite on :5173; don't start it. Sign in by clicking "Nusrat Jahan" (Owner) on the login page.
 
 ## Deploy
-cPanel guide: `deploy/cpanel/README.md`. With `WEB_DIST` set, the API also serves the built web app (one Node app). `scripts/migrate.mjs` accepts `APP_ROLE` and `MIGRATIONS_SCHEMA` for hosts that prefix user names.
-
+cPanel guide: `deploy/cpanel/README.md`; `node deploy/cpanel/build.mjs` makes the upload zip (API bundled with esbuild, no node_modules needed). With `WEB_DIST` set, the API also serves the built web app (one Node app). `scripts/migrate.mjs` accepts `APP_ROLE` and `MIGRATIONS_SCHEMA` for hosts that prefix user names. Hosts may run PostgreSQL 13: avoid PG14+ SQL (e.g. NULLS NOT DISTINCT, MERGE, any_value); migrate.mjs has a COMPAT_PRE15 rewrite for the one existing case. `deploy/cpanel/export-db.mjs <app> <owner>` dumps the local DB for the server (pg_dump 17 from `brew install postgresql@17`).
 ## Checks
 - Web types: `cd apps/web && npx tsc -p tsconfig.json --noEmit`
 - API and modules: `npx tsc -b` at the root

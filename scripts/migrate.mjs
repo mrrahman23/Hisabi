@@ -17,6 +17,14 @@ if (!/^[a-z_][a-z0-9_]*$/i.test(appRole)) throw new Error('APP_ROLE must be a pl
 const meta = process.env.MIGRATIONS_SCHEMA || 'public';
 if (!/^[a-z_][a-z0-9_]*$/.test(meta)) throw new Error('MIGRATIONS_SCHEMA must be a plain schema name');
 
+// PostgreSQL 13/14 (common on shared hosting) lack UNIQUE NULLS NOT DISTINCT: there the same rule becomes a unique
+// index with the nullable column coalesced. The checksum stays on the file as written.
+const COMPAT_PRE15 = [{
+  file: 'iam/0001_iam_core.sql',
+  from: ',\n  unique nulls not distinct (user_id, role_id, scope_type, scope_id)\n);',
+  to: "\n);\ncreate unique index role_assignments_user_id_role_id_scope_type_scope_id_key on iam.role_assignments (user_id, role_id, scope_type, coalesce(scope_id, '00000000-0000-0000-0000-000000000000'::uuid));",
+}];
+
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
@@ -25,6 +33,7 @@ try {
     module text not null, name text not null, checksum text not null,
     applied_at timestamptz not null default now(), primary key (module, name))`);
   await client.query(`select pg_advisory_lock(hashtext('erp.migrations'))`);
+  const pre15 = Number((await client.query('show server_version_num')).rows[0].server_version_num) < 150000;
 
   const modulesDir = join(root, 'modules');
   let applied = 0;
@@ -42,7 +51,12 @@ try {
       await client.query('begin');
       try {
         // the checksum stays on the file as written; only what runs gets the host's role name
-        await client.query(appRole === 'erp_app' ? body : body.replace(/\berp_app\b/g, appRole));
+        let sql = appRole === 'erp_app' ? body : body.replace(/\berp_app\b/g, appRole);
+        for (const c of pre15 ? COMPAT_PRE15.filter((c) => c.file === `${mod}/${file}`) : []) {
+          if (!sql.includes(c.from)) throw new Error(`${mod}/${file}: compatibility rewrite no longer matches`);
+          sql = sql.replace(c.from, c.to);
+        }
+        await client.query(sql);
         await client.query(`insert into ${meta}.schema_migrations (module, name, checksum) values ($1, $2, $3)`, [mod, file, sum]);
         await client.query('commit');
         console.log(`applied ${mod}/${file}`);
